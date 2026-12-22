@@ -1,0 +1,11 @@
+node_modules
+.next
+data
+*.db
+.DS_Store
+_inspect
+eng.traineddata
+*.traineddata
+.env
+.env.local
+.env*.local
