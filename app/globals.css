@@ -49,6 +49,23 @@ body {
   box-shadow: 0 8px 24px rgba(28, 25, 23, 0.12);
 }
 
+.order-table-scroll {
+  max-height: min(70vh, calc(100dvh - 14rem));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid #e7e5e4;
+  border-radius: 0.75rem;
+  background: #fff;
+  padding: 0.5rem;
+}
+
+@media (max-width: 639px) {
+  .order-table-scroll {
+    max-height: calc(100dvh - 16.5rem);
+  }
+}
+
 @media (min-width: 640px) {
   .page-float {
     display: none;

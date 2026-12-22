@@ -87,6 +87,7 @@ export default function HomePage() {
 
   const ready = pdf?.status === "ready";
   const pdfInputRef = useRef(null);
+  const orderTableScrollRef = useRef(null);
   pdfIdRef.current = pdf?.id || null;
   const headingById = useMemo(
     () => productHeadings(catalog, pdf?.pages?.[0]?.render_width),
@@ -201,6 +202,10 @@ export default function HomePage() {
       if (photoPreview) URL.revokeObjectURL(photoPreview);
     };
   }, [photoPreview]);
+
+  useEffect(() => {
+    if (orderTableScrollRef.current) orderTableScrollRef.current.scrollTop = 0;
+  }, [previewPage, tableSearch, mode]);
 
   useEffect(() => {
     if (!pdf?.id || pdf.status !== "ready") return;
@@ -895,6 +900,12 @@ export default function HomePage() {
               onNext={() => setPreviewPage((p) => Math.min(pdf.pageCount, p + 1))}
             />
             )}
+            <div
+              ref={orderTableScrollRef}
+              className="order-table-scroll"
+              role="region"
+              aria-label="Order table products"
+            >
             <OrderSheetTable
               page={pdf.pages?.find((page) => page.page_number === previewPage) || pdf.pages?.[0]}
               products={tableSearch.trim() ? catalog.filter((product) => productMatchesTableSearch(product, tableSearch, headingById.get(product.id))) : catalog.filter((product) => product.page_number === previewPage)}
@@ -915,6 +926,7 @@ export default function HomePage() {
                 if (productId in sheetPending.current) persistSheetQuantity(productId);
               }}
             />
+            </div>
             <p className="text-xs text-stone-500">
               {tableSearch.trim()
                 ? "Matching products from the whole sheet. Type a quantity such as 02. It saves automatically."
