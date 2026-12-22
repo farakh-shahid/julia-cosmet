@@ -1,8 +1,14 @@
 import "./globals.css";
 
 export const metadata = {
-  title: "Julia Cosmet — Order Sheet",
-  description: "Upload a supplier order PDF, match a product photo, and write quantities back to the original sheet.",
+  title: "Julia Cosmet — Orders",
+  description: "Upload a supplier order PDF, scan or search products, and download the filled order sheet.",
+};
+
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }) {
