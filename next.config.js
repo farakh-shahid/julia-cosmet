@@ -14,6 +14,12 @@ const nextConfig = {
       "/api/pdf/[id]/step": [
         "./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs",
         "./node_modules/pdfjs-dist/standard_fonts/**/*",
+        "./node_modules/tesseract.js/**/*",
+        "./node_modules/tesseract.js-core/**/*",
+      ],
+      "/api/match": [
+        "./node_modules/tesseract.js/**/*",
+        "./node_modules/tesseract.js-core/**/*",
       ],
     },
   },
