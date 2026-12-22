@@ -291,9 +291,13 @@ export default function HomePage() {
         form.append("file", file);
         res = await fetch("/api/match", { method: "POST", body: form });
       }
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       setOcrText(data.ocrText || "");
-      if (!res.ok) throw new Error(data.error || "OCR processing failure.");
+      if (!res.ok) {
+        throw new Error(
+          data.error || (res.status === 504 ? "Reading that picture took too long. Try again." : "OCR processing failure.")
+        );
+      }
       if (!data.matches?.length) {
         setPhotoPhase("missing");
         setError(data.error || "Product not found.");
