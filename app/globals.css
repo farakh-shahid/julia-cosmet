@@ -16,7 +16,7 @@
   --danger: #9f1239;
   --ok: #0e1a36;
   --warn: #9a3412;
-  --nav-height: 4.35rem;
+  --nav-height: 5.35rem;
   --target: 44px;
 }
 
@@ -698,21 +698,72 @@ h3 {
   justify-self: start;
 }
 
-.bottom-nav {
+.bottom-nav-shell {
   position: fixed;
   left: 0;
   right: 0;
   bottom: 0;
   z-index: 40;
+  padding: 0 max(0.7rem, env(safe-area-inset-left, 0px)) max(0.65rem, env(safe-area-inset-bottom, 0px));
+  padding-right: max(0.7rem, env(safe-area-inset-right, 0px));
+  pointer-events: none;
+}
+
+.bottom-nav-shell::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 2.4rem;
+  pointer-events: none;
+  background: linear-gradient(
+    to top,
+    rgba(245, 247, 250, 0.72) 0%,
+    rgba(245, 247, 250, 0.28) 55%,
+    transparent 100%
+  );
+}
+
+.bottom-nav {
+  position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 0.15rem;
-  padding: 0.3rem 0.35rem calc(0.3rem + env(safe-area-inset-bottom, 0px));
-  border-top: 1px solid var(--line);
-  background: #fff;
+  width: min(52rem, 100%);
+  margin: 0 auto;
+  padding: 0.28rem;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(52px) saturate(185%);
+  -webkit-backdrop-filter: blur(52px) saturate(185%);
+  box-shadow:
+    0 14px 44px rgba(14, 26, 54, 0.16),
+    0 4px 12px rgba(14, 26, 54, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    inset 0 -1px 0 rgba(14, 26, 54, 0.05);
+  pointer-events: auto;
+}
+
+.bottom-nav::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(255, 255, 255, 0.42) 42%,
+    rgba(255, 255, 255, 0.28) 100%
+  );
 }
 
 .bottom-nav button {
+  position: relative;
+  z-index: 1;
   min-height: var(--target);
   display: flex;
   flex-direction: column;
@@ -720,6 +771,7 @@ h3 {
   justify-content: center;
   gap: 0.1rem;
   border: 0;
+  border-radius: 16px;
   background: transparent;
   color: var(--muted);
   font-size: 0.72rem;
@@ -728,6 +780,14 @@ h3 {
 
 .bottom-nav button[aria-current="page"] {
   color: var(--navy);
+  background: rgba(14, 26, 54, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .bottom-nav {
+    background: rgba(255, 255, 255, 0.96);
+  }
 }
 
 .nav-icon {
@@ -809,5 +869,10 @@ h3 {
 
   .dialog-backdrop {
     align-items: center;
+  }
+
+  .bottom-nav-shell {
+    padding-left: 1.25rem;
+    padding-right: 1.25rem;
   }
 }

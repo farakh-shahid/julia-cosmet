@@ -262,26 +262,28 @@ export function BottomNav({ screen, orderCount, onChange }) {
     { id: "preview", label: "PDF Preview", icon: FileText },
   ];
   return (
-    <nav className="bottom-nav" aria-label="Order sections">
-      {items.map((item) => {
-        const Icon = item.icon;
-        const current = screen === item.id;
-        return (
-          <button
-            key={item.id}
-            type="button"
-            aria-current={current ? "page" : undefined}
-            onClick={() => onChange(item.id)}
-          >
-            <span className="nav-icon">
-              <Icon size={20} aria-hidden="true" />
-              {item.id === "order" && orderCount ? <span className="nav-badge">{orderCount > 99 ? "99+" : orderCount}</span> : null}
-            </span>
-            <span>{item.label}</span>
-          </button>
-        );
-      })}
-    </nav>
+    <div className="bottom-nav-shell">
+      <nav className="bottom-nav" aria-label="Order sections">
+        {items.map((item) => {
+          const Icon = item.icon;
+          const current = screen === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              aria-current={current ? "page" : undefined}
+              onClick={() => onChange(item.id)}
+            >
+              <span className="nav-icon">
+                <Icon size={20} aria-hidden="true" />
+                {item.id === "order" && orderCount ? <span className="nav-badge">{orderCount > 99 ? "99+" : orderCount}</span> : null}
+              </span>
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+    </div>
   );
 }
 
