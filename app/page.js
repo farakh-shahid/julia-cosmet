@@ -1019,43 +1019,53 @@ export default function HomePage() {
                       )}
                     </td>
                     <td className="py-2 pr-3">
-                      {editingId === item.id ? (
-                        <div className="flex gap-1" onClick={(event) => event.stopPropagation()}>
+                      <div className="flex items-center gap-1" onClick={(event) => event.stopPropagation()}>
+                        {editingId === item.id ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => saveEditedQuantity(item)}
+                              className="rounded border border-stone-300 px-2 py-1 text-xs"
+                            >
+                              Save
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingId(null);
+                                setEditQty("");
+                                setError("");
+                              }}
+                              className="rounded border border-stone-300 px-2 py-1 text-xs"
+                            >
+                              Cancel
+                            </button>
+                          </>
+                        ) : (
                           <button
                             type="button"
-                            onClick={() => saveEditedQuantity(item)}
-                            className="rounded border border-stone-300 px-2 py-1 text-xs"
-                          >
-                            Save
-                          </button>
-                          <button
-                            type="button"
+                            aria-label={`Edit quantity for ${item.product_code || item.product_name}`}
+                            title="Edit quantity"
                             onClick={() => {
-                              setEditingId(null);
-                              setEditQty("");
+                              setEditingId(item.id);
+                              setEditQty(String(item.quantity || ""));
                               setError("");
                             }}
-                            className="rounded border border-stone-300 px-2 py-1 text-xs"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-stone-300 text-stone-700"
                           >
-                            Cancel
+                            <PencilIcon />
                           </button>
-                        </div>
-                      ) : (
+                        )}
                         <button
                           type="button"
-                          aria-label={`Edit quantity for ${item.product_code || item.product_name}`}
-                          title="Edit quantity"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            setEditingId(item.id);
-                            setEditQty(String(item.quantity || ""));
-                            setError("");
-                          }}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-stone-300 text-stone-700"
+                          aria-label={`Delete ${item.product_code || item.product_name}`}
+                          title="Delete"
+                          onClick={() => removeOrderLine(item)}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 text-red-700"
                         >
-                          <PencilIcon />
+                          <TrashIcon />
                         </button>
-                      )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -1204,6 +1214,17 @@ function PencilIcon() {
       <path
         fill="currentColor"
         d="M14.7 2.3a1 1 0 0 1 1.4 0l1.6 1.6a1 1 0 0 1 0 1.4l-9.2 9.2-3.4.8.8-3.4 9.2-9.2zM13.3 4.5 6.2 11.6l-.3 1.3 1.3-.3 7.1-7.1-1-1z"
+      />
+    </svg>
+  );
+}
+
+function TrashIcon() {
+  return (
+    <svg viewBox="0 0 20 20" className="h-4 w-4" aria-hidden="true">
+      <path
+        fill="currentColor"
+        d="M7.5 3.5A1.5 1.5 0 0 1 9 2h2a1.5 1.5 0 0 1 1.5 1.5V4H16a.75.75 0 0 1 0 1.5h-.6l-.7 10.1A1.75 1.75 0 0 1 13 17.25H7a1.75 1.75 0 0 1-1.7-1.65L4.6 5.5H4A.75.75 0 0 1 4 4h3.5v-.5zM9 4h2v-.5a.5.5 0 0 0-.5-.5H9.5a.5.5 0 0 0-.5.5V4zm-2.9 1.5.7 9.95c.02.3.27.55.57.55h6.26c.3 0 .55-.25.57-.55l.7-9.95H6.1zM8.25 7.5a.75.75 0 0 1 .75.75v5a.75.75 0 0 1-1.5 0v-5a.75.75 0 0 1 .75-.75zm3.5 0a.75.75 0 0 1 .75.75v5a.75.75 0 0 1-1.5 0v-5a.75.75 0 0 1 .75-.75z"
       />
     </svg>
   );
