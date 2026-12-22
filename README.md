@@ -31,7 +31,7 @@ Start the server from this folder. Uploads, page renders, photos, exports, and `
 
 The host needs a long-running Node.js server, a writable persistent disk, enough memory for PDF rendering and OCR, and outbound network on the first OCR run if the English language data is not already cached. Serverless hosts that discard local files will lose the order sheet. Anyone with the link can open the app. There is no login.
 
-On Vercel, set `DATABASE_URL` to the Neon database and connect the private Blob store so `BLOB_READ_WRITE_TOKEN` or `BLOB_STORE_ID` is present. The browser then uploads the PDF and product pictures straight to Blob, order records stay in Neon, and each request reads one PDF page. Local runs without those variables still use `./data`.
+On Vercel, set `DATABASE_URL` to the Neon database and connect the private Blob store so `BLOB_STORE_ID` and `BLOB_WEBHOOK_PUBLIC_KEY` are present. The browser then uploads the PDF and product pictures straight to Blob, order records stay in Neon, and each request reads one PDF page. Local runs without those variables still use `./data`.
 
 ## How to use
 

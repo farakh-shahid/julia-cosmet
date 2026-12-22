@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { upload } from "@vercel/blob/client";
+import { uploadPresigned } from "@vercel/blob/client";
 
 async function hostedMode() {
   const res = await fetch("/api/config");
@@ -233,7 +233,7 @@ export default function HomePage() {
     try {
       let res;
       if (await hostedMode()) {
-        const blob = await upload(`uploads/${file.name || "order.pdf"}`, file, {
+        const blob = await uploadPresigned(`uploads/${file.name || "order.pdf"}`, file, {
           access: "private",
           handleUploadUrl: "/api/blob/upload",
           contentType: file.type || "application/pdf",
@@ -275,7 +275,7 @@ export default function HomePage() {
     try {
       let res;
       if (await hostedMode()) {
-        const blob = await upload(`photos/${file.name || "product.jpg"}`, file, {
+        const blob = await uploadPresigned(`photos/${file.name || "product.jpg"}`, file, {
           access: "private",
           handleUploadUrl: "/api/blob/upload",
           contentType: file.type || "image/jpeg",

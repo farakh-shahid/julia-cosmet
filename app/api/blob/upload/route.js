@@ -1,9 +1,19 @@
 import { NextResponse } from "next/server";
-import { handleUpload } from "@vercel/blob/client";
+import { issueSignedToken } from "@vercel/blob";
+import { handleUploadPresigned } from "@vercel/blob/client";
 import { useBlob } from "@/lib/cloud";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const ALLOWED_CONTENT_TYPES = [
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/heic",
+  "image/heif",
+];
 
 export async function POST(request) {
   if (!useBlob()) {
@@ -11,24 +21,29 @@ export async function POST(request) {
   }
   const body = await request.json();
   try {
-    const jsonResponse = await handleUpload({
+    const jsonResponse = await handleUploadPresigned({
       body,
       request,
-      onBeforeGenerateToken: async (pathname) => {
+      getSignedToken: async (pathname) => {
         const allowed =
           pathname.startsWith("uploads/") || pathname.startsWith("photos/");
         if (!allowed) throw new Error("That upload path is not allowed.");
-        return {
-          allowedContentTypes: [
-            "application/pdf",
-            "image/jpeg",
-            "image/png",
-            "image/webp",
-            "image/heic",
-            "image/heif",
-          ],
+        const token = await issueSignedToken({
+          pathname,
+          operations: ["put"],
+          allowedContentTypes: ALLOWED_CONTENT_TYPES,
           maximumSizeInBytes: 30 * 1024 * 1024,
-          addRandomSuffix: true,
+          validUntil: Date.now() + 60 * 60 * 1000,
+        });
+        return {
+          token,
+          urlOptions: {
+            allowedContentTypes: ALLOWED_CONTENT_TYPES,
+            maximumSizeInBytes: 30 * 1024 * 1024,
+            validUntil: Date.now() + 10 * 60 * 1000,
+            addRandomSuffix: true,
+            allowOverwrite: false,
+          },
         };
       },
     });
