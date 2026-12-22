@@ -523,16 +523,18 @@ export function OrderSummary({
         <p className="empty-copy">No products in this order yet. Add quantities from Products or Scan.</p>
       )}
 
-      <div className="order-cta">
-        <button type="button" className="secondary-button" disabled={!order.length || busy} onClick={onReviewPdf}>
-          <FileText size={18} aria-hidden="true" />
-          Review PDF
-        </button>
-        <button type="button" className="primary-button" disabled={!order.length || busy} onClick={onDownload}>
-          <Download size={18} aria-hidden="true" />
-          Download PDF
-        </button>
-      </div>
+      {order.length ? (
+        <div className="order-cta">
+          <button type="button" className="secondary-button" disabled={busy} onClick={onReviewPdf}>
+            <FileText size={18} aria-hidden="true" />
+            Review PDF
+          </button>
+          <button type="button" className="primary-button" disabled={busy} onClick={onDownload}>
+            <Download size={18} aria-hidden="true" />
+            Download PDF
+          </button>
+        </div>
+      ) : null}
     </section>
   );
 }

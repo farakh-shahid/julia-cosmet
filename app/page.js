@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { uploadPresigned } from "@vercel/blob/client";
-import { ScanLine, Search } from "lucide-react";
+import { FileCheck, ScanLine, Search } from "lucide-react";
 import {
   BottomNav,
   OrderSummary,
@@ -681,34 +681,48 @@ export default function HomePage() {
   return (
     <div className={`app-shell ${ready ? "has-nav" : ""}`}>
       <header className="app-header">
-        <div className="brand-block">
-          <h1>Julia Cosmet</h1>
-          {pdf ? <p className="pdf-name">{pdf.name}</p> : <p className="header-note">Cosmetic ordering</p>}
-          {ready ? <p className="pdf-count">{pdf.productCount || catalog.length} products extracted</p> : null}
+        <div className="header-top">
+          <div className="brand-block">
+            <p className="brand-kicker">Julia Cosmet</p>
+            <h1>Weekly order</h1>
+          </div>
         </div>
-        <div className="header-actions">
-          <input
-            ref={pdfInputRef}
-            type="file"
-            accept="application/pdf,.pdf"
-            onChange={onUploadPdf}
-            className="sr-only"
-            tabIndex={-1}
-            aria-hidden="true"
-          />
-          {pdf ? (
-            <button
-              type="button"
-              className="ghost-button"
-              disabled={Boolean(busy) || processing}
-              onClick={() => {
-                setUploadOpen(true);
-                pdfInputRef.current?.click();
-              }}
-            >
-              Change PDF
-            </button>
-          ) : null}
+        <div className="header-sheet">
+          <div className="sheet-copy">
+            <FileCheck size={22} aria-hidden="true" />
+            <div>
+              {pdf ? <p className="pdf-name">{pdf.name}</p> : <p className="header-note">Upload an order sheet</p>}
+              {ready ? (
+                <p className="pdf-count">{(pdf.productCount || catalog.length).toLocaleString()} products available</p>
+              ) : (
+                <p className="pdf-count">Cosmetic ordering</p>
+              )}
+            </div>
+          </div>
+          <div className="header-actions">
+            <input
+              ref={pdfInputRef}
+              type="file"
+              accept="application/pdf,.pdf"
+              onChange={onUploadPdf}
+              className="sr-only"
+              tabIndex={-1}
+              aria-hidden="true"
+            />
+            {pdf ? (
+              <button
+                type="button"
+                className="header-change"
+                disabled={Boolean(busy) || processing}
+                onClick={() => {
+                  setUploadOpen(true);
+                  pdfInputRef.current?.click();
+                }}
+              >
+                Change
+              </button>
+            ) : null}
+          </div>
         </div>
       </header>
 
