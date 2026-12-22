@@ -9,3 +9,48 @@
 body {
   @apply bg-stone-50 text-stone-900 antialiased;
 }
+
+.mode-tab {
+  position: relative;
+  flex: none;
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  color: #44403c;
+}
+
+.mode-tab[aria-selected="true"] {
+  color: #1c1917;
+  font-weight: 600;
+}
+
+.mode-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0.4rem 0;
+  border-block-end: 3px solid #1c1917;
+}
+
+.page-float {
+  position: fixed;
+  left: 50%;
+  bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  z-index: 40;
+  display: flex;
+  width: min(22rem, calc(100vw - 1.5rem));
+  transform: translateX(-50%);
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border: 1px solid #d6d3d1;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.96);
+  padding: 0.4rem 0.45rem;
+  box-shadow: 0 8px 24px rgba(28, 25, 23, 0.12);
+}
+
+@media (min-width: 640px) {
+  .page-float {
+    display: none;
+  }
+}

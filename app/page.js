@@ -26,6 +26,22 @@ function nextQuantityValue(current, next) {
   return { value: raw.slice(0, 4), invalid: false };
 }
 
+function PagePager({ page, pageCount, onPrevious, onNext }) {
+  return (
+    <div className="hidden flex-wrap items-center gap-2 text-sm sm:flex">
+      <button type="button" className="rounded border px-2 py-1" onClick={onPrevious}>
+        Previous
+      </button>
+      <span>
+        Page {page} of {pageCount}
+      </span>
+      <button type="button" className="rounded border px-2 py-1" onClick={onNext}>
+        Next
+      </button>
+    </div>
+  );
+}
+
 function Section({ title, children }) {
   return (
     <section className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm sm:p-5">
@@ -657,7 +673,7 @@ export default function HomePage() {
   }, [pdf]);
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-4 px-4 py-6 sm:px-6">
+    <main className={`mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-4 px-4 py-6 sm:px-6 ${ready ? "pb-28 sm:pb-6" : ""}`}>
       <header className="rounded-2xl bg-stone-900 px-5 py-6 text-white">
         <p className="text-sm uppercase tracking-[0.2em] text-stone-300">Julia Cosmet</p>
         <h1 className="mt-1 text-2xl font-semibold sm:text-3xl">Cosmetic order sheet</h1>
@@ -706,34 +722,51 @@ export default function HomePage() {
       </Section>
 
       {ready ? (
-        <Section title="How to enter quantities">
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setMode("table")}
-              className={`rounded-lg px-3 py-2 text-sm ${mode === "table" ? "bg-stone-900 text-white" : "border border-stone-300"}`}
-            >
-              Order table
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode("find")}
-              className={`rounded-lg px-3 py-2 text-sm ${mode === "find" ? "bg-stone-900 text-white" : "border border-stone-300"}`}
-            >
-              Photo or search
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode("sheet")}
-              className={`rounded-lg px-3 py-2 text-sm ${mode === "sheet" ? "bg-stone-900 text-white" : "border border-stone-300"}`}
-            >
-              Type on the PDF
-            </button>
+        <div className="sticky top-0 z-30 -mx-4 border-b border-stone-200 bg-stone-50/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6">
+          <div role="tablist" aria-label="How to enter quantities" className="flex gap-1 overflow-x-auto">
+            {[
+              ["table", "Order table"],
+              ["find", "Photo or search"],
+              ["sheet", "Type on the PDF"],
+            ].map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                aria-selected={mode === value}
+                onClick={() => setMode(value)}
+                className="mode-tab"
+              >
+                {label}
+              </button>
+            ))}
           </div>
-          <p className="mt-2 text-sm text-stone-600">
-            Order table shows the products read from the PDF, in the same page order. Photo or search finds one product. Type on the PDF writes in the detected boxes.
-          </p>
-        </Section>
+          {mode === "table" ? (
+            <label className="mt-2 block text-sm sm:hidden">
+              <span className="sr-only">Search this order sheet</span>
+              <input
+                type="search"
+                value={tableSearch}
+                onChange={(event) => setTableSearch(event.target.value)}
+                placeholder="Search this order sheet"
+                autoComplete="off"
+                className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-base"
+              />
+            </label>
+          ) : null}
+          {mode === "find" ? (
+            <form onSubmit={onSearch} className="mt-2 flex gap-2 sm:hidden">
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search product"
+                aria-label="Manual product search"
+                className="min-w-0 flex-1 rounded-lg border border-stone-300 bg-white px-3 py-2 text-base"
+              />
+              <button className="rounded-lg bg-stone-900 px-4 py-2 text-sm text-white">Search</button>
+            </form>
+          ) : null}
+        </div>
       ) : null}
 
       {mode === "find" ? (
@@ -772,7 +805,7 @@ export default function HomePage() {
         <p className="mt-2 text-xs text-stone-500">
           A clear photo of the product name works best. A barcode picture is not decoded as a product code.
         </p>
-        <form onSubmit={onSearch} className="mt-4 flex flex-col gap-2 sm:flex-row">
+        <form onSubmit={onSearch} className="mt-4 hidden flex-col gap-2 sm:flex sm:flex-row">
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -843,7 +876,7 @@ export default function HomePage() {
       {mode === "table" && ready ? (
         <Section title="Order table">
           <div className="space-y-3">
-            <label className="block text-sm">
+            <label className="hidden text-sm sm:block">
               Search this order sheet
               <input
                 type="search"
@@ -855,17 +888,12 @@ export default function HomePage() {
               />
             </label>
             {tableSearch.trim() ? null : (
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              <button className="rounded border px-2 py-1" onClick={() => setPreviewPage((p) => Math.max(1, p - 1))}>
-                Previous
-              </button>
-              <span>
-                Page {previewPage} of {pdf.pageCount}
-              </span>
-              <button className="rounded border px-2 py-1" onClick={() => setPreviewPage((p) => Math.min(pdf.pageCount, p + 1))}>
-                Next
-              </button>
-            </div>
+            <PagePager
+              page={previewPage}
+              pageCount={pdf.pageCount}
+              onPrevious={() => setPreviewPage((p) => Math.max(1, p - 1))}
+              onNext={() => setPreviewPage((p) => Math.min(pdf.pageCount, p + 1))}
+            />
             )}
             <OrderSheetTable
               page={pdf.pages?.find((page) => page.page_number === previewPage) || pdf.pages?.[0]}
@@ -899,17 +927,12 @@ export default function HomePage() {
       {mode === "sheet" && ready ? (
         <Section title="Type quantities on the PDF">
           <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              <button className="rounded border px-2 py-1" onClick={() => setPreviewPage((p) => Math.max(1, p - 1))}>
-                Previous
-              </button>
-              <span>
-                Page {previewPage} of {pdf.pageCount}
-              </span>
-              <button className="rounded border px-2 py-1" onClick={() => setPreviewPage((p) => Math.min(pdf.pageCount, p + 1))}>
-                Next
-              </button>
-            </div>
+            <PagePager
+              page={previewPage}
+              pageCount={pdf.pageCount}
+              onPrevious={() => setPreviewPage((p) => Math.max(1, p - 1))}
+              onNext={() => setPreviewPage((p) => Math.min(pdf.pageCount, p + 1))}
+            />
             <div className="relative inline-block w-full max-w-full overflow-auto">
               <img
                 src={`/api/pdf/${pdf.id}/page/${previewPage}`}
@@ -1037,21 +1060,12 @@ export default function HomePage() {
         {ready ? (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <button
-                className="rounded border px-2 py-1"
-                onClick={() => setPreviewPage((p) => Math.max(1, p - 1))}
-              >
-                Previous
-              </button>
-              <span>
-                Page {previewPage} of {pdf.pageCount}
-              </span>
-              <button
-                className="rounded border px-2 py-1"
-                onClick={() => setPreviewPage((p) => Math.min(pdf.pageCount, p + 1))}
-              >
-                Next
-              </button>
+              <PagePager
+                page={previewPage}
+                pageCount={pdf.pageCount}
+                onPrevious={() => setPreviewPage((p) => Math.max(1, p - 1))}
+                onNext={() => setPreviewPage((p) => Math.min(pdf.pageCount, p + 1))}
+              />
               <button
                 className="rounded border px-2 py-1"
                 onClick={() => setPlacing((v) => !v)}
@@ -1095,6 +1109,30 @@ export default function HomePage() {
           Download Updated PDF
         </button>
       </Section>
+
+      {ready && !(mode === "table" && tableSearch.trim()) ? (
+        <nav className="page-float" aria-label="PDF pages">
+          <button
+            type="button"
+            className="rounded-full px-3 py-2 text-sm disabled:opacity-40"
+            onClick={() => setPreviewPage((p) => Math.max(1, p - 1))}
+            disabled={previewPage <= 1}
+          >
+            Previous
+          </button>
+          <span className="text-sm font-medium">
+            Page {previewPage} of {pdf.pageCount}
+          </span>
+          <button
+            type="button"
+            className="rounded-full px-3 py-2 text-sm disabled:opacity-40"
+            onClick={() => setPreviewPage((p) => Math.min(pdf.pageCount, p + 1))}
+            disabled={previewPage >= pdf.pageCount}
+          >
+            Next
+          </button>
+        </nav>
+      ) : null}
 
       {reviewOpen ? (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-stone-900/50 p-4 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="download-review-title">
