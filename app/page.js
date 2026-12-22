@@ -1018,7 +1018,7 @@ function SheetQuantityInputs({ page, products, values, onChange, onCommit }) {
               onBlur={() => onCommit?.(product.id)}
               aria-label={`Quantity for ${product.product_code || product.product_name}`}
               title={`${product.product_code || ""} ${product.product_name}`.trim()}
-              className="absolute rounded-sm border border-sky-500 bg-white/80 px-0 text-transparent caret-stone-900 outline-none focus:border-emerald-600 focus:bg-white"
+              className="absolute rounded-sm border border-sky-500 bg-white/80 px-0 text-transparent caret-stone-900 outline-none focus:border-orange-500 focus:bg-white"
               style={{ left, top, width, height }}
             />
             <span

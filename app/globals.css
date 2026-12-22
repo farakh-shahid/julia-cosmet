@@ -4,14 +4,17 @@
 
 :root {
   color-scheme: light;
-  --forest: #1b4332;
-  --forest-dark: #143226;
-  --ink: #1a1f1c;
-  --muted: #5c6560;
-  --line: #e3e7e4;
-  --soft: #f6f8f6;
+  --navy: #0e1a36;
+  --navy-soft: #1c2a4d;
+  --orange: #ff6a2b;
+  --orange-dark: #e85f26;
+  --orange-wash: #ffe9df;
+  --ink: #0e1a36;
+  --muted: #697a99;
+  --line: #e4e8f0;
+  --soft: #f5f7fa;
   --danger: #9f1239;
-  --ok: #166534;
+  --ok: #0e1a36;
   --warn: #9a3412;
   --nav-height: 4.35rem;
   --target: 44px;
@@ -88,8 +91,9 @@ h3 {
   display: grid;
   gap: 1rem;
   padding: calc(1rem + env(safe-area-inset-top, 0px)) 1.05rem 1.05rem;
-  background: #14241c;
+  background: var(--navy);
   color: #fff;
+  box-shadow: inset 0 -2px 0 var(--orange);
 }
 
 .header-top,
@@ -122,7 +126,7 @@ h3 {
 
 .sheet-copy {
   min-width: 0;
-  color: #d7e4db;
+  color: #c5d0e6;
 }
 
 .pdf-name {
@@ -183,7 +187,7 @@ h3 {
   justify-content: center;
   gap: 0.45rem;
   border: 0;
-  background: var(--forest);
+  background: var(--orange);
   color: #fff;
   padding: 0.55rem 0.9rem;
   font-weight: 600;
@@ -194,9 +198,9 @@ h3 {
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  border: 1px solid var(--forest);
+  border: 1px solid var(--navy);
   background: #fff;
-  color: var(--forest);
+  color: var(--navy);
   padding: 0.55rem 0.9rem;
   font-weight: 600;
 }
@@ -232,9 +236,9 @@ h3 {
 }
 
 .banner-ok {
-  border-color: #bbf7d0;
-  background: #f0fdf4;
-  color: var(--ok);
+  border-color: #ffd4c4;
+  background: var(--orange-wash);
+  color: var(--navy);
 }
 
 .banner-busy {
@@ -290,7 +294,7 @@ h3 {
 
 .progress-fill {
   height: 100%;
-  background: var(--forest);
+  background: var(--orange);
 }
 
 .products-toolbar {
@@ -353,7 +357,7 @@ h3 {
   padding: 0 0.8rem;
   background: var(--soft);
   border-bottom: 1px solid var(--line);
-  color: var(--forest);
+  color: var(--navy);
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -470,7 +474,7 @@ h3 {
   gap: 0.35rem;
   border: 1px solid var(--line);
   border-radius: 0.8rem;
-  color: var(--forest);
+  color: var(--navy);
   font-weight: 600;
 }
 
@@ -500,8 +504,8 @@ h3 {
 }
 
 .status-panel.is-success {
-  border-color: #bbf7d0;
-  background: #f0fdf4;
+  border-color: #ffd4c4;
+  background: var(--orange-wash);
 }
 
 .status-panel.is-error {
@@ -516,7 +520,7 @@ h3 {
 
 .spin {
   animation: spin 0.8s linear infinite;
-  color: var(--forest);
+  color: var(--orange);
 }
 
 @keyframes spin {
@@ -547,12 +551,12 @@ h3 {
 }
 
 .match-button.is-selected {
-  border-color: var(--forest);
-  background: #f3f7f4;
+  border-color: var(--orange);
+  background: var(--orange-wash);
 }
 
 .match-kicker {
-  color: var(--forest);
+  color: var(--orange);
   font-size: 0.72rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -581,7 +585,7 @@ h3 {
   margin: 0;
   font-size: 1.45rem;
   font-weight: 700;
-  color: var(--forest);
+  color: var(--navy);
 }
 
 .stat-label {
@@ -723,7 +727,7 @@ h3 {
 }
 
 .bottom-nav button[aria-current="page"] {
-  color: var(--forest);
+  color: var(--navy);
 }
 
 .nav-icon {
@@ -739,7 +743,7 @@ h3 {
   height: 1.05rem;
   padding: 0 0.2rem;
   border-radius: 999px;
-  background: var(--forest);
+  background: var(--orange);
   color: #fff;
   font-size: 0.65rem;
   line-height: 1.05rem;
@@ -752,7 +756,7 @@ h3 {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(20, 50, 38, 0.42);
+  background: rgba(14, 26, 54, 0.46);
   padding: 1rem;
 }
 
