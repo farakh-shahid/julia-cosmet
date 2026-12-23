@@ -78,9 +78,9 @@ h3 {
 }
 
 .app-shell.has-nav {
-  height: 100dvh;
-  max-height: 100dvh;
-  padding-bottom: calc(var(--nav-height) + env(safe-area-inset-bottom, 0px) + 0.35rem);
+  height: var(--app-height, 100dvh);
+  max-height: var(--app-height, 100dvh);
+  padding-bottom: calc(var(--nav-height) + var(--browser-bottom, 0px) + env(safe-area-inset-bottom, 0px) + 0.2rem);
   overflow: hidden;
 }
 
@@ -645,8 +645,13 @@ h3 {
 
 .app-main.is-table {
   width: min(72rem, 100%);
-  padding-top: 0.4rem;
-  padding-bottom: 3.15rem;
+  padding-top: 0.35rem;
+  padding-bottom: 2.7rem;
+}
+
+.app-main.is-table .table-sheet {
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .table-sheet-head {
@@ -682,7 +687,7 @@ h3 {
 .page-float {
   position: fixed;
   left: 50%;
-  bottom: calc(4.7rem + env(safe-area-inset-bottom, 0px));
+  bottom: calc(4.55rem + var(--browser-bottom, 0px) + env(safe-area-inset-bottom, 0px));
   z-index: 41;
   display: flex;
   width: min(20rem, calc(100vw - 1.5rem));
@@ -880,9 +885,9 @@ h3 {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: 0;
+  bottom: var(--browser-bottom, 0px);
   z-index: 40;
-  padding: 0 max(0.7rem, env(safe-area-inset-left, 0px)) max(0.65rem, env(safe-area-inset-bottom, 0px));
+  padding: 0 max(0.7rem, env(safe-area-inset-left, 0px)) max(0.4rem, env(safe-area-inset-bottom, 0px));
   padding-right: max(0.7rem, env(safe-area-inset-right, 0px));
   pointer-events: none;
 }
@@ -952,9 +957,13 @@ h3 {
   border-radius: 16px;
   background: transparent;
   color: var(--muted);
-  font-size: 0.64rem;
+  font-size: 0.58rem;
   font-weight: 600;
-  padding: 0.15rem 0.1rem;
+  padding: 0.15rem 0.05rem;
+}
+
+.bottom-nav button span:last-child {
+  white-space: nowrap;
 }
 
 .bottom-nav button[aria-current="page"] {

@@ -171,6 +171,29 @@ export default function HomePage() {
   }
 
   useEffect(() => {
+    const root = document.documentElement;
+    const syncViewport = () => {
+      const viewport = window.visualViewport;
+      const height = Math.round(viewport?.height || window.innerHeight);
+      const offsetTop = Math.round(viewport?.offsetTop || 0);
+      const bottomInset = Math.max(0, Math.round(window.innerHeight - height - offsetTop));
+      root.style.setProperty("--app-height", `${height}px`);
+      root.style.setProperty("--browser-bottom", `${bottomInset}px`);
+    };
+    syncViewport();
+    window.visualViewport?.addEventListener("resize", syncViewport);
+    window.visualViewport?.addEventListener("scroll", syncViewport);
+    window.addEventListener("resize", syncViewport);
+    window.addEventListener("orientationchange", syncViewport);
+    return () => {
+      window.visualViewport?.removeEventListener("resize", syncViewport);
+      window.visualViewport?.removeEventListener("scroll", syncViewport);
+      window.removeEventListener("resize", syncViewport);
+      window.removeEventListener("orientationchange", syncViewport);
+    };
+  }, []);
+
+  useEffect(() => {
     const savedId = window.localStorage.getItem("julia-cosmet-pdf-id");
     if (!savedId) {
       setRestoring(false);
