@@ -44,6 +44,8 @@ export default function HomePage() {
   const [sheetDirty, setSheetDirty] = useState(false);
   const [catalogQuery, setCatalogQuery] = useState("");
   const [catalogQueryDebounced, setCatalogQueryDebounced] = useState("");
+  const [tableSearch, setTableSearch] = useState("");
+  const [tableSearchDebounced, setTableSearchDebounced] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [editQty, setEditQty] = useState("");
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -56,6 +58,7 @@ export default function HomePage() {
   const sheetSaveTimers = useRef({});
   const sheetPending = useRef({});
   const pdfInputRef = useRef(null);
+  const orderTableScrollRef = useRef(null);
   pdfIdRef.current = pdf?.id || null;
 
   const ready = pdf?.status === "ready";
@@ -73,6 +76,13 @@ export default function HomePage() {
     if (!query) return [];
     return catalog.filter((product) => productMatchesQuery(product, query, headingById.get(product.id))).slice(0, 20);
   }, [catalog, headingById, scanQueryDebounced]);
+  const tableProducts = useMemo(() => {
+    const query = tableSearchDebounced.trim();
+    if (query) {
+      return catalog.filter((product) => productMatchesQuery(product, query, headingById.get(product.id)));
+    }
+    return catalog.filter((product) => product.page_number === previewPage);
+  }, [catalog, headingById, previewPage, tableSearchDebounced]);
 
   async function refreshPdf(id) {
     const res = await fetch(`/api/pdf/${id}`);
@@ -119,6 +129,8 @@ export default function HomePage() {
               setPreviewPage(1);
               setCatalogQuery("");
               setCatalogQueryDebounced("");
+              setTableSearch("");
+              setTableSearchDebounced("");
               setScreen("products");
               setUploadOpen(false);
             }
@@ -145,6 +157,8 @@ export default function HomePage() {
             setPreviewPage(1);
             setCatalogQuery("");
             setCatalogQueryDebounced("");
+            setTableSearch("");
+            setTableSearchDebounced("");
             setScreen("products");
             setUploadOpen(false);
           }
@@ -202,6 +216,15 @@ export default function HomePage() {
     const timer = setTimeout(() => setScanQueryDebounced(scanQuery), 180);
     return () => clearTimeout(timer);
   }, [scanQuery]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setTableSearchDebounced(tableSearch), 180);
+    return () => clearTimeout(timer);
+  }, [tableSearch]);
+
+  useEffect(() => {
+    if (orderTableScrollRef.current) orderTableScrollRef.current.scrollTop = 0;
+  }, [previewPage, tableSearchDebounced, screen]);
 
   async function onUploadPdf(event) {
     const file = event.target.files?.[0];
@@ -372,6 +395,8 @@ export default function HomePage() {
       setSheetDirty(false);
       setCatalogQuery("");
       setCatalogQueryDebounced("");
+      setTableSearch("");
+      setTableSearchDebounced("");
       setEditingId(null);
       setEditQty("");
       setReviewOpen(false);
@@ -726,7 +751,7 @@ export default function HomePage() {
         </div>
       </header>
 
-      <main className={`app-main ${ready && screen === "products" ? "is-catalog" : ""}`}>
+      <main className={`app-main ${ready && (screen === "products" || screen === "table") ? "is-catalog" : ""}`}>
         {restoring ? <p className="empty-copy" role="status">Loading your order sheet…</p> : null}
         {error ? <div className="banner banner-error" role="alert">{error}</div> : null}
         {notice ? <div className="banner banner-ok" role="status">{notice}</div> : null}
@@ -807,6 +832,55 @@ export default function HomePage() {
               />
             )}
           </>
+        ) : null}
+
+        {ready && screen === "table" ? (
+          <section className="table-sheet" aria-label="Order table">
+            <div className="table-sheet-head">
+              <div>
+                <h2>Order table</h2>
+                <p className="helper-copy">Same sheet layout as the PDF, with brand headings and quantity boxes.</p>
+              </div>
+            </div>
+            <label className="search-field">
+              <Search size={18} aria-hidden="true" />
+              <span className="sr-only">Search the order table</span>
+              <input
+                type="search"
+                value={tableSearch}
+                onChange={(event) => setTableSearch(event.target.value)}
+                placeholder="Search name, brand, or code"
+                autoComplete="off"
+              />
+            </label>
+            {tableSearchDebounced.trim() ? (
+              <p className="helper-copy">
+                {tableProducts.length} matching product{tableProducts.length === 1 ? "" : "s"} in the full sheet
+              </p>
+            ) : (
+              <PreviewToolbar
+                page={previewPage}
+                pageCount={pdf.pageCount}
+                zoom={1}
+                showZoom={false}
+                onPrevious={() => setPreviewPage((page) => Math.max(1, page - 1))}
+                onNext={() => setPreviewPage((page) => Math.min(pdf.pageCount, page + 1))}
+              />
+            )}
+            <div ref={orderTableScrollRef} className="order-table-scroll" role="region" aria-label="Order table products">
+              <OrderSheetTable
+                page={pdf.pages?.find((page) => page.page_number === previewPage) || pdf.pages?.[0]}
+                products={tableProducts}
+                headingById={headingById}
+                showPage={Boolean(tableSearchDebounced.trim())}
+                values={sheetQty}
+                onChange={changeSheetQuantity}
+                onCommit={(productId) => {
+                  if (productId in sheetPending.current) persistSheetQuantity(productId);
+                }}
+              />
+            </div>
+          </section>
         ) : null}
 
         {ready && screen === "scan" ? (
@@ -993,6 +1067,68 @@ function sheetColumns(products, pageWidth) {
     column.products.sort((a, b) => (a.qty_y ?? a.text_y ?? 0) - (b.qty_y ?? b.text_y ?? 0) || String(a.product_name).localeCompare(String(b.product_name)));
   }
   return columns;
+}
+
+function OrderSheetTable({ page, products, headingById, values, onChange, onCommit, showPage }) {
+  if (!products.length) {
+    return <p className="empty-copy">{showPage ? "No matching products." : "No products were read on this page."}</p>;
+  }
+  const pageNumbers = [...new Set(products.map((product) => product.page_number))].sort((a, b) => a - b);
+  return (
+    <div className="sheet-table">
+      {pageNumbers.map((pageNumber) => {
+        const pageProducts = products.filter((product) => product.page_number === pageNumber);
+        const columns = sheetColumns(pageProducts, page?.render_width);
+        return (
+          <div key={pageNumber} className="sheet-table-page">
+            {showPage ? <h3>Page {pageNumber}</h3> : null}
+            <div className={`sheet-table-columns ${columns.length > 1 ? "is-split" : ""}`}>
+              {columns.map((column) => {
+                let lastBrand = "";
+                return (
+                  <div key={`${pageNumber}-${column.x}`} className="sheet-table-column">
+                    <ul>
+                      {column.products.map((product) => {
+                        const brand = String(headingById?.get(product.id) || product.brand || "").trim();
+                        const heading = brand && brand !== lastBrand ? brand : "";
+                        if (brand) lastBrand = brand;
+                        const value = values[product.id] || "";
+                        return (
+                          <Fragment key={product.id}>
+                            {heading ? <li className="sheet-table-brand">{heading}</li> : null}
+                            <li className="sheet-table-row">
+                              <div className="product-copy">
+                                <p className="product-name">{product.product_name}</p>
+                                <p className="product-meta">
+                                  {[product.product_code, product.size_variant, showPage ? `Page ${product.page_number}` : ""]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                                </p>
+                              </div>
+                              <input
+                                value={value}
+                                {...quantityFieldProps}
+                                onChange={(event) => {
+                                  const next = nextQuantityValue(value, event.target.value);
+                                  onChange(product.id, next.value, next.invalid);
+                                }}
+                                onBlur={() => onCommit?.(product.id)}
+                                aria-label={`Quantity for ${product.product_code || product.product_name}`}
+                              />
+                            </li>
+                          </Fragment>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 function SheetQuantityInputs({ page, products, values, onChange, onCommit }) {

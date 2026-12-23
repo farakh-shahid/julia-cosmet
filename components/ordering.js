@@ -17,6 +17,7 @@ import {
   Plus,
   ScanLine,
   Search,
+  Table,
   Trash2,
   ZoomIn,
   ZoomOut,
@@ -257,6 +258,7 @@ export function VirtualCatalog({ rows, values, resetKey, emptyLabel, onQuantityC
 export function BottomNav({ screen, orderCount, onChange }) {
   const items = [
     { id: "products", label: "Products", icon: Package },
+    { id: "table", label: "Table", icon: Table },
     { id: "scan", label: "Scan", icon: ScanLine },
     { id: "order", label: "My Order", icon: ClipboardList },
     { id: "preview", label: "PDF Preview", icon: FileText },
@@ -541,7 +543,7 @@ export function OrderSummary({
   );
 }
 
-export function PreviewToolbar({ page, pageCount, zoom, onPrevious, onNext, onZoomIn, onZoomOut }) {
+export function PreviewToolbar({ page, pageCount, zoom, onPrevious, onNext, onZoomIn, onZoomOut, showZoom = true }) {
   return (
     <div className="preview-toolbar">
       <button type="button" aria-label="Previous page" disabled={page <= 1} onClick={onPrevious}>
@@ -553,13 +555,17 @@ export function PreviewToolbar({ page, pageCount, zoom, onPrevious, onNext, onZo
       <button type="button" aria-label="Next page" disabled={page >= pageCount} onClick={onNext}>
         <ChevronRight size={20} aria-hidden="true" />
       </button>
-      <button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={onZoomOut}>
-        <ZoomOut size={20} aria-hidden="true" />
-      </button>
-      <p>{Math.round(zoom * 100)}%</p>
-      <button type="button" aria-label="Zoom in" disabled={zoom >= 2.5} onClick={onZoomIn}>
-        <ZoomIn size={20} aria-hidden="true" />
-      </button>
+      {showZoom ? (
+        <>
+          <button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={onZoomOut}>
+            <ZoomOut size={20} aria-hidden="true" />
+          </button>
+          <p>{Math.round(zoom * 100)}%</p>
+          <button type="button" aria-label="Zoom in" disabled={zoom >= 2.5} onClick={onZoomIn}>
+            <ZoomIn size={20} aria-hidden="true" />
+          </button>
+        </>
+      ) : null}
     </div>
   );
 }
