@@ -706,23 +706,11 @@ export default function HomePage() {
   return (
     <div className={`app-shell ${ready ? "has-nav" : ""} ${ready && screen === "table" ? "is-table-screen" : ""}`}>
       <header className={`app-header ${ready && screen === "table" ? "is-compact" : ""}`}>
-        <div className="header-top">
-          <div className="brand-block">
-            <p className="brand-kicker">Julia Cosmet</p>
-            <h1>Weekly order</h1>
-          </div>
-        </div>
+        <h1 className="sr-only">Julia Cosmet</h1>
         <div className="header-sheet">
           <div className="sheet-copy">
-            <FileCheck size={22} aria-hidden="true" />
-            <div>
-              {pdf ? <p className="pdf-name">{pdf.name}</p> : <p className="header-note">Upload an order sheet</p>}
-              {ready ? (
-                <p className="pdf-count">{(pdf.productCount || catalog.length).toLocaleString()} products available</p>
-              ) : (
-                <p className="pdf-count">Cosmetic ordering</p>
-              )}
-            </div>
+            <FileCheck size={18} aria-hidden="true" />
+            <p className="pdf-name">{pdf ? pdf.name : "Upload an order sheet"}</p>
           </div>
           <div className="header-actions">
             <input
