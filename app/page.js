@@ -838,10 +838,16 @@ export default function HomePage() {
           <section className="table-sheet" aria-label="Order table">
             <div className="table-sheet-head">
               <h2>Order table</h2>
-              <p className="helper-copy">Brand headings match this PDF page. Type a quantity such as 02. It saves automatically.</p>
+              {tableSearchDebounced.trim() ? (
+                <p className="helper-copy">
+                  {tableProducts.length} matching product{tableProducts.length === 1 ? "" : "s"}
+                </p>
+              ) : (
+                <p className="helper-copy">Page {previewPage} of {pdf.pageCount}</p>
+              )}
             </div>
             <label className="search-field">
-              <Search size={18} aria-hidden="true" />
+              <Search size={16} aria-hidden="true" />
               <span className="sr-only">Search the order table</span>
               <input
                 type="search"
@@ -851,20 +857,6 @@ export default function HomePage() {
                 autoComplete="off"
               />
             </label>
-            {tableSearchDebounced.trim() ? (
-              <p className="helper-copy">
-                {tableProducts.length} matching product{tableProducts.length === 1 ? "" : "s"} in the full sheet
-              </p>
-            ) : (
-              <PreviewToolbar
-                page={previewPage}
-                pageCount={pdf.pageCount}
-                zoom={1}
-                showZoom={false}
-                onPrevious={() => setPreviewPage((page) => Math.max(1, page - 1))}
-                onNext={() => setPreviewPage((page) => Math.min(pdf.pageCount, page + 1))}
-              />
-            )}
             <div ref={orderTableScrollRef} className="order-table-scroll" role="region" aria-label="Order table products">
               <OrderSheetTable
                 page={pdf.pages?.find((page) => page.page_number === previewPage) || pdf.pages?.[0]}
@@ -992,6 +984,28 @@ export default function HomePage() {
         ) : null}
       </main>
 
+      {ready && screen === "table" && !tableSearchDebounced.trim() ? (
+        <nav className="page-float" aria-label="PDF pages">
+          <button
+            type="button"
+            onClick={() => setPreviewPage((page) => Math.max(1, page - 1))}
+            disabled={previewPage <= 1}
+          >
+            Previous
+          </button>
+          <span>
+            Page {previewPage} of {pdf.pageCount}
+          </span>
+          <button
+            type="button"
+            onClick={() => setPreviewPage((page) => Math.min(pdf.pageCount, page + 1))}
+            disabled={previewPage >= pdf.pageCount}
+          >
+            Next
+          </button>
+        </nav>
+      ) : null}
+
       {ready ? <BottomNav screen={screen} orderCount={order.length} onChange={setScreen} /> : null}
 
       {reviewOpen ? (
@@ -1080,7 +1094,10 @@ function OrderSheetTable({ page, products, headingById, values, onChange, onComm
         return (
           <div key={pageNumber} className="sheet-table-page">
             {showPage ? <h3>Page {pageNumber}</h3> : null}
-            <div className={`sheet-table-columns ${columns.length > 1 ? "is-split" : ""} ${columns.length > 2 ? "cols-3" : ""}`}>
+            <div
+              className={`sheet-table-columns ${columns.length > 1 ? "is-split" : ""}`}
+              style={{ "--sheet-cols": columns.length }}
+            >
               {columns.map((column) => {
                 let lastBrand = "";
                 return (
