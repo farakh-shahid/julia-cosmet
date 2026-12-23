@@ -751,7 +751,7 @@ export default function HomePage() {
         </div>
       </header>
 
-      <main className={`app-main ${ready && (screen === "products" || screen === "table") ? "is-catalog" : ""}`}>
+      <main className={`app-main ${ready && (screen === "products" || screen === "table") ? "is-catalog" : ""} ${ready && screen === "table" ? "is-table" : ""}`}>
         {restoring ? <p className="empty-copy" role="status">Loading your order sheet…</p> : null}
         {error ? <div className="banner banner-error" role="alert">{error}</div> : null}
         {notice ? <div className="banner banner-ok" role="status">{notice}</div> : null}
@@ -1080,7 +1080,7 @@ function OrderSheetTable({ page, products, headingById, values, onChange, onComm
         return (
           <div key={pageNumber} className="sheet-table-page">
             {showPage ? <h3>Page {pageNumber}</h3> : null}
-            <div className={`sheet-table-columns ${columns.length > 1 ? "is-split" : ""}`}>
+            <div className={`sheet-table-columns ${columns.length > 1 ? "is-split" : ""} ${columns.length > 2 ? "cols-3" : ""}`}>
               {columns.map((column) => {
                 let lastBrand = "";
                 return (
