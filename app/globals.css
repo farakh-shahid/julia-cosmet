@@ -646,7 +646,7 @@ h3 {
 .app-main.is-table {
   width: min(72rem, 100%);
   padding-top: 0.35rem;
-  padding-bottom: 2.7rem;
+  padding-bottom: 0.35rem;
 }
 
 .app-main.is-table .table-sheet {
@@ -656,14 +656,38 @@ h3 {
 
 .table-sheet-head {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.6rem;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.15rem;
 }
 
-.table-sheet-head h2 {
+.table-page-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  width: 100%;
+}
+
+.table-page-nav button {
+  width: 2.15rem;
+  height: 2.15rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  background: #fff;
+  color: var(--navy);
+}
+
+.table-page-nav button:disabled {
+  opacity: 0.35;
+}
+
+.table-page-nav p {
   margin: 0;
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   font-weight: 600;
   color: var(--navy);
 }
@@ -682,47 +706,6 @@ h3 {
 .table-sheet .search-field input {
   min-height: 2.15rem;
   font-size: 0.78rem;
-}
-
-.page-float {
-  position: fixed;
-  left: 50%;
-  bottom: calc(4.55rem + var(--browser-bottom, 0px) + env(safe-area-inset-bottom, 0px));
-  z-index: 41;
-  display: flex;
-  width: min(20rem, calc(100vw - 1.5rem));
-  transform: translateX(-50%);
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.4rem;
-  border: 1px solid rgba(255, 255, 255, 0.88);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.9);
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  padding: 0.2rem 0.3rem;
-  box-shadow: 0 8px 24px rgba(14, 26, 54, 0.14);
-}
-
-.page-float button {
-  min-height: 2.15rem;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--navy);
-  padding: 0 0.7rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
-.page-float button:disabled {
-  opacity: 0.35;
-}
-
-.page-float span {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--navy);
 }
 
 .order-table-scroll {

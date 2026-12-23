@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { uploadPresigned } from "@vercel/blob/client";
-import { FileCheck, ScanLine, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileCheck, ScanLine, Search } from "lucide-react";
 import {
   BottomNav,
   OrderSummary,
@@ -848,13 +848,32 @@ export default function HomePage() {
         {ready && screen === "table" ? (
           <section className="table-sheet" aria-label="Order table">
             <div className="table-sheet-head">
-              <h2>Order table</h2>
               {tableSearchDebounced.trim() ? (
                 <p className="helper-copy">
                   {tableProducts.length} matching product{tableProducts.length === 1 ? "" : "s"}
                 </p>
               ) : (
-                <p className="helper-copy">Page {previewPage} of {pdf.pageCount}</p>
+                <nav className="table-page-nav" aria-label="PDF pages">
+                  <button
+                    type="button"
+                    aria-label="Previous page"
+                    disabled={previewPage <= 1}
+                    onClick={() => setPreviewPage((page) => Math.max(1, page - 1))}
+                  >
+                    <ChevronLeft size={18} aria-hidden="true" />
+                  </button>
+                  <p>
+                    Page {previewPage} of {pdf.pageCount}
+                  </p>
+                  <button
+                    type="button"
+                    aria-label="Next page"
+                    disabled={previewPage >= pdf.pageCount}
+                    onClick={() => setPreviewPage((page) => Math.min(pdf.pageCount, page + 1))}
+                  >
+                    <ChevronRight size={18} aria-hidden="true" />
+                  </button>
+                </nav>
               )}
             </div>
             <label className="search-field">
@@ -994,28 +1013,6 @@ export default function HomePage() {
           </section>
         ) : null}
       </main>
-
-      {ready && screen === "table" && !tableSearchDebounced.trim() ? (
-        <nav className="page-float" aria-label="PDF pages">
-          <button
-            type="button"
-            onClick={() => setPreviewPage((page) => Math.max(1, page - 1))}
-            disabled={previewPage <= 1}
-          >
-            Previous
-          </button>
-          <span>
-            Page {previewPage} of {pdf.pageCount}
-          </span>
-          <button
-            type="button"
-            onClick={() => setPreviewPage((page) => Math.min(pdf.pageCount, page + 1))}
-            disabled={previewPage >= pdf.pageCount}
-          >
-            Next
-          </button>
-        </nav>
-      ) : null}
 
       {ready ? <BottomNav screen={screen} orderCount={order.length} onChange={setScreen} /> : null}
 
