@@ -4,6 +4,7 @@ import { Readable } from "stream";
 import { getPdf, listExportItems } from "@/lib/store";
 import { materialize, pdfWorkPath, exportWorkPath } from "@/lib/files";
 import { writeQuantitiesToPdf } from "@/lib/pdf-write";
+import { orderPdfDownloadFilename } from "@/lib/download-filename";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -53,10 +54,11 @@ export async function POST(request) {
     });
 
     const stream = Readable.toWeb(fs.createReadStream(outputPath));
+    const filename = orderPdfDownloadFilename();
     return new NextResponse(stream, {
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": `attachment; filename="updated-order.pdf"`,
+        "Content-Disposition": `attachment; filename="${filename}"`,
       },
     });
   } catch (error) {

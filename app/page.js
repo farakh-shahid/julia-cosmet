@@ -14,6 +14,7 @@ import {
   productMatchesQuery,
   quantityFieldProps,
 } from "../components/ordering";
+import { filenameFromContentDisposition, orderPdfDownloadFilename } from "../lib/download-filename";
 
 async function hostedMode() {
   const res = await fetch("/api/config");
@@ -669,7 +670,8 @@ export default function HomePage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "updated-order.pdf";
+      a.download =
+        filenameFromContentDisposition(res.headers.get("Content-Disposition")) || orderPdfDownloadFilename();
       a.click();
       URL.revokeObjectURL(url);
       setNotice("Updated PDF downloaded.");
