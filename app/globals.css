@@ -104,12 +104,18 @@ h3 {
 
 .header-sheet {
   justify-content: space-between;
+  min-width: 0;
+  flex-wrap: nowrap;
 }
 
 .sheet-copy {
   min-width: 0;
   flex: 1;
   color: #c5d0e6;
+}
+
+.sheet-copy svg {
+  flex: none;
 }
 
 .pdf-name {
@@ -133,6 +139,12 @@ h3 {
   padding: 0.3rem 0.8rem;
   font-weight: 600;
   font-size: 0.82rem;
+  white-space: nowrap;
+  flex: none;
+}
+
+.header-view-pdf {
+  min-width: 5.4rem;
 }
 
 .app-header.is-compact .header-change {
@@ -142,7 +154,36 @@ h3 {
 .header-actions {
   display: flex;
   flex: none;
-  gap: 0.4rem;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+@media (max-width: 430px) {
+  .app-header {
+    padding-left: 0.6rem;
+    padding-right: 0.6rem;
+  }
+
+  .header-sheet,
+  .sheet-copy {
+    gap: 0.35rem;
+  }
+
+  .header-change {
+    min-height: 2.1rem;
+    min-width: 0;
+    padding: 0.26rem 0.58rem;
+    font-size: 0.78rem;
+  }
+
+  .header-view-pdf {
+    min-width: 0;
+  }
+
+  .header-actions {
+    gap: 0.28rem;
+  }
 }
 
 .ghost-button,
@@ -579,15 +620,40 @@ h3 {
 }
 
 .order-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.45rem;
+  row-gap: 0.4rem;
   height: auto;
-  min-height: 76px;
+  min-height: 0;
+  padding: 0.7rem 0.75rem;
   border: 1px solid var(--line);
   border-radius: 0.8rem;
 }
 
+.order-line .product-copy {
+  grid-column: 1 / -1;
+}
+
+.order-line .product-name {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+}
+
 .order-qty {
   margin: 0;
-  min-width: 2.2rem;
+  min-width: 2.6rem;
+  min-height: var(--target);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: start;
+  padding: 0 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+  background: var(--soft);
   text-align: center;
   font-weight: 700;
 }
@@ -598,6 +664,15 @@ h3 {
   display: flex;
   align-items: center;
   gap: 0.35rem;
+}
+
+.order-edit {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.order-line .order-actions {
+  justify-self: end;
 }
 
 .order-actions button {
@@ -629,6 +704,38 @@ h3 {
   grid-template-columns: 1fr 1fr;
   gap: 0.5rem;
   margin-top: 0.15rem;
+}
+
+.order-cta .primary-button,
+.order-cta .secondary-button {
+  width: 100%;
+  min-height: var(--target);
+  padding: 0.5rem 0.4rem;
+  gap: 0.28rem;
+  font-size: 0.92rem;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.order-cta .primary-button svg,
+.order-cta .secondary-button svg {
+  flex: none;
+}
+
+@media (min-width: 480px) {
+  .order-line {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    min-height: 76px;
+    padding: 0.55rem 0.75rem;
+  }
+
+  .order-line .product-copy {
+    grid-column: auto;
+  }
+
+  .order-qty {
+    justify-self: center;
+  }
 }
 
 .table-sheet {
@@ -756,20 +863,23 @@ h3 {
 }
 
 .sheet-table-brand {
-  padding: 0.22rem 0.32rem;
+  padding: 0.28rem 0.4rem;
   background: var(--navy);
   color: #fff;
-  font-size: 0.58rem;
+  font-size: 0.64rem;
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .sheet-table-row {
   display: flex;
   align-items: center;
   gap: 0.22rem;
-  padding: 0.18rem 0.28rem;
+  padding: 0.22rem 0.28rem;
   border-bottom: 1px solid var(--line);
 }
 
@@ -780,22 +890,30 @@ h3 {
 
 .sheet-table-name {
   margin: 0;
-  font-size: 0.64rem;
+  font-size: 0.68rem;
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1.3;
   color: var(--ink);
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  text-wrap: pretty;
 }
 
 .sheet-table-meta {
   margin: 0;
   color: var(--muted);
-  font-size: 0.54rem;
-  line-height: 1.2;
+  font-size: 0.6rem;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .sheet-table-row input {
-  width: 1.85rem;
-  height: 1.7rem;
+  width: 2.05rem;
+  height: 1.85rem;
   flex: none;
   border: 1px solid #8b97ad;
   border-radius: 0.28rem;
@@ -1055,7 +1173,7 @@ h3 {
   }
 
   .sheet-table-name {
-    font-size: 0.74rem;
+    font-size: 0.72rem;
   }
 
   .sheet-table-meta {
@@ -1076,7 +1194,7 @@ h3 {
 
 @media (min-width: 1024px) {
   .sheet-table-name {
-    font-size: 0.8rem;
+    font-size: 0.76rem;
   }
 
   .sheet-table-meta {

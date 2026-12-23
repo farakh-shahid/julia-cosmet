@@ -38,7 +38,7 @@ export default function HomePage() {
   const [previewZoom, setPreviewZoom] = useState(1);
   const [placing, setPlacing] = useState(false);
   const [notice, setNotice] = useState("");
-  const [screen, setScreen] = useState("products");
+  const [screen, setScreen] = useState("table");
   const [catalog, setCatalog] = useState([]);
   const [sheetQty, setSheetQty] = useState({});
   const [sheetDirty, setSheetDirty] = useState(false);
@@ -131,7 +131,7 @@ export default function HomePage() {
               setCatalogQueryDebounced("");
               setTableSearch("");
               setTableSearchDebounced("");
-              setScreen("products");
+              setScreen("table");
               setUploadOpen(false);
             }
             if (next.status === "error") setError(next.error || "OCR processing failure.");
@@ -159,7 +159,7 @@ export default function HomePage() {
             setCatalogQueryDebounced("");
             setTableSearch("");
             setTableSearchDebounced("");
-            setScreen("products");
+            setScreen("table");
             setUploadOpen(false);
           }
           if (next.status === "error") setError(next.error || "OCR processing failure.");
@@ -205,7 +205,7 @@ export default function HomePage() {
         if (status.status === "ready") {
           await refreshOrder(savedId);
           await refreshCatalog(savedId);
-          setScreen("products");
+          setScreen("table");
           setUploadOpen(false);
         }
         if (status.status !== "ready" && status.status !== "error") {
@@ -746,17 +746,27 @@ export default function HomePage() {
               aria-hidden="true"
             />
             {pdf ? (
-              <button
-                type="button"
-                className="header-change"
-                disabled={Boolean(busy) || processing}
-                onClick={() => {
-                  setUploadOpen(true);
-                  pdfInputRef.current?.click();
-                }}
-              >
-                Change
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="header-change header-view-pdf"
+                  disabled={!ready || Boolean(busy) || processing}
+                  onClick={() => setScreen("preview")}
+                >
+                  View PDF
+                </button>
+                <button
+                  type="button"
+                  className="header-change"
+                  disabled={Boolean(busy) || processing}
+                  onClick={() => {
+                    setUploadOpen(true);
+                    pdfInputRef.current?.click();
+                  }}
+                >
+                  Change
+                </button>
+              </>
             ) : null}
           </div>
         </div>
@@ -1089,6 +1099,17 @@ function sheetColumns(products, pageWidth) {
   return columns;
 }
 
+function tableColumns(products, pageWidth) {
+  const columns = sheetColumns(products, pageWidth);
+  if (columns.length <= 2) return columns;
+  const ordered = columns.flatMap((column) => column.products);
+  const splitAt = Math.ceil(ordered.length / 2);
+  return [
+    { x: 0, products: ordered.slice(0, splitAt) },
+    { x: 1, products: ordered.slice(splitAt) },
+  ];
+}
+
 function OrderSheetTable({ page, products, headingById, values, onChange, onCommit, showPage }) {
   if (!products.length) {
     return <p className="empty-copy">{showPage ? "No matching products." : "No products were read on this page."}</p>;
@@ -1098,7 +1119,7 @@ function OrderSheetTable({ page, products, headingById, values, onChange, onComm
     <div className="sheet-table">
       {pageNumbers.map((pageNumber) => {
         const pageProducts = products.filter((product) => product.page_number === pageNumber);
-        const columns = sheetColumns(pageProducts, page?.render_width);
+        const columns = tableColumns(pageProducts, page?.render_width);
         return (
           <div key={pageNumber} className="sheet-table-page">
             {showPage ? <h3>Page {pageNumber}</h3> : null}
