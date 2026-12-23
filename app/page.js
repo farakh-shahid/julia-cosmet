@@ -837,10 +837,8 @@ export default function HomePage() {
         {ready && screen === "table" ? (
           <section className="table-sheet" aria-label="Order table">
             <div className="table-sheet-head">
-              <div>
-                <h2>Order table</h2>
-                <p className="helper-copy">Same sheet layout as the PDF, with brand headings and quantity boxes.</p>
-              </div>
+              <h2>Order table</h2>
+              <p className="helper-copy">Brand headings match this PDF page. Type a quantity such as 02. It saves automatically.</p>
             </div>
             <label className="search-field">
               <Search size={18} aria-hidden="true" />
@@ -1097,9 +1095,9 @@ function OrderSheetTable({ page, products, headingById, values, onChange, onComm
                           <Fragment key={product.id}>
                             {heading ? <li className="sheet-table-brand">{heading}</li> : null}
                             <li className="sheet-table-row">
-                              <div className="product-copy">
-                                <p className="product-name">{product.product_name}</p>
-                                <p className="product-meta">
+                              <div className="sheet-table-copy">
+                                <p className="sheet-table-name">{product.product_name}</p>
+                                <p className="sheet-table-meta">
                                   {[product.product_code, product.size_variant, showPage ? `Page ${product.page_number}` : ""]
                                     .filter(Boolean)
                                     .join(" · ")}

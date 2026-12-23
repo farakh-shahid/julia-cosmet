@@ -650,10 +650,10 @@ h3 {
 .table-sheet {
   display: flex;
   flex-direction: column;
-  gap: 0.7rem;
+  gap: 0.45rem;
   min-height: 0;
   flex: 1;
-  padding: 0.85rem 0.8rem 0.7rem;
+  padding: 0.65rem 0.65rem 0.55rem;
   border: 1px solid var(--line);
   border-radius: 1.1rem 1.1rem 0.9rem 0.9rem;
   background: #fff;
@@ -662,8 +662,27 @@ h3 {
 
 .table-sheet-head h2 {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: 0.95rem;
   color: var(--navy);
+}
+
+.table-sheet .helper-copy {
+  margin: 0.15rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.table-sheet .search-field {
+  min-height: 2.5rem;
+}
+
+.table-sheet .preview-toolbar {
+  padding: 0.1rem;
+}
+
+.table-sheet .preview-toolbar button {
+  width: 2.35rem;
+  height: 2.35rem;
 }
 
 .order-table-scroll {
@@ -681,19 +700,19 @@ h3 {
 .sheet-table-page,
 .sheet-table-columns {
   display: grid;
-  gap: 0.7rem;
+  gap: 0.45rem;
 }
 
 .sheet-table-page h3 {
   margin: 0;
-  font-size: 0.88rem;
+  font-size: 0.8rem;
   color: var(--navy);
 }
 
 .sheet-table-column {
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 0.8rem;
+  border-radius: 0.65rem;
 }
 
 .sheet-table-column ul {
@@ -703,30 +722,52 @@ h3 {
 }
 
 .sheet-table-brand {
-  padding: 0.55rem 0.75rem;
+  padding: 0.35rem 0.6rem;
   background: var(--navy);
   color: #fff;
-  font-size: 0.78rem;
-  font-weight: 700;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.3;
 }
 
 .sheet-table-row {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  min-height: 64px;
-  padding: 0.45rem 0.7rem;
+  gap: 0.45rem;
+  min-height: var(--target);
+  padding: 0.3rem 0.55rem;
   border-bottom: 1px solid var(--line);
 }
 
+.sheet-table-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.sheet-table-name {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.sheet-table-meta {
+  margin: 0.08rem 0 0;
+  color: var(--muted);
+  font-size: 0.7rem;
+  line-height: 1.25;
+}
+
 .sheet-table-row input {
-  width: 3.4rem;
-  height: var(--target);
+  width: 2.85rem;
+  min-height: var(--target);
   flex: none;
   border: 1px solid var(--line);
-  border-radius: 0.65rem;
+  border-radius: 0.45rem;
   text-align: center;
-  font-weight: 700;
+  font-size: 0.85rem;
+  font-weight: 600;
   color: var(--ink);
   background: #fff;
 }
