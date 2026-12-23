@@ -704,8 +704,8 @@ export default function HomePage() {
   const showUpload = !restoring && (!ready || uploadOpen);
 
   return (
-    <div className={`app-shell ${ready ? "has-nav" : ""}`}>
-      <header className="app-header">
+    <div className={`app-shell ${ready ? "has-nav" : ""} ${ready && screen === "table" ? "is-table-screen" : ""}`}>
+      <header className={`app-header ${ready && screen === "table" ? "is-compact" : ""}`}>
         <div className="header-top">
           <div className="brand-block">
             <p className="brand-kicker">Julia Cosmet</p>
