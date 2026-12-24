@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Camera,
   Check,
@@ -87,10 +87,11 @@ export function buildCatalogRows(products, headingById, query) {
   return { rows, matchCount };
 }
 
-export function QuantityStepper({ value, label, onChange, onCommit, disabled }) {
+export function QuantityStepper({ value, label, onChange, onCommit, disabled, compact = false, editable = true }) {
   const [focused, setFocused] = useState(false);
-  const shown = focused ? value || "" : formatDisplayQuantity(value);
+  const shown = !editable || !focused ? formatDisplayQuantity(value) : value || "";
   const current = Number(value) || 0;
+  const atMax = current >= 9999;
 
   function apply(nextValue) {
     onChange(nextValue, false);
@@ -98,38 +99,44 @@ export function QuantityStepper({ value, label, onChange, onCommit, disabled }) 
   }
 
   return (
-    <div className="qty-stepper">
+    <div className={`qty-stepper${compact ? " is-compact" : ""}`}>
       <button
         type="button"
         aria-label={`Decrease quantity for ${label}`}
-        disabled={disabled || !value}
+        disabled={disabled || current <= 0}
         onClick={() => apply(current <= 1 ? "" : String(current - 1))}
       >
-        <Minus size={18} aria-hidden="true" />
+        <Minus size={compact ? 14 : 18} aria-hidden="true" />
       </button>
-      <input
-        {...quantityFieldProps}
-        value={shown}
-        disabled={disabled}
-        aria-label={`Quantity for ${label}`}
-        placeholder=""
-        onFocus={() => setFocused(true)}
-        onBlur={() => {
-          setFocused(false);
-          onCommit?.(value || "");
-        }}
-        onChange={(event) => {
-          const next = nextQuantityValue(value, event.target.value);
-          onChange(next.value, next.invalid);
-        }}
-      />
+      {editable ? (
+        <input
+          {...quantityFieldProps}
+          value={shown}
+          disabled={disabled}
+          aria-label={`Quantity for ${label}`}
+          placeholder=""
+          onFocus={() => setFocused(true)}
+          onBlur={() => {
+            setFocused(false);
+            onCommit?.(value || "");
+          }}
+          onChange={(event) => {
+            const next = nextQuantityValue(value, event.target.value);
+            onChange(next.value, next.invalid);
+          }}
+        />
+      ) : (
+        <span className="qty-stepper-value" aria-live="polite">
+          {shown}
+        </span>
+      )}
       <button
         type="button"
         aria-label={`Increase quantity for ${label}`}
-        disabled={disabled}
+        disabled={disabled || atMax}
         onClick={() => apply(String(current + 1))}
       >
-        <Plus size={18} aria-hidden="true" />
+        <Plus size={compact ? 14 : 18} aria-hidden="true" />
       </button>
     </div>
   );
@@ -160,6 +167,7 @@ export function VirtualCatalog({ rows, values, resetKey, emptyLabel, onQuantityC
   const frameRef = useRef(0);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewHeight, setViewHeight] = useState(520);
+  const [rowHeights, setRowHeights] = useState({});
 
   useEffect(() => {
     const el = scrollerRef.current;
@@ -174,16 +182,47 @@ export function VirtualCatalog({ rows, values, resetKey, emptyLabel, onQuantityC
   useEffect(() => {
     if (scrollerRef.current) scrollerRef.current.scrollTop = 0;
     setScrollTop(0);
+    setRowHeights({});
   }, [resetKey]);
 
   const offsets = useMemo(() => {
     const next = new Array(rows.length + 1);
     next[0] = 0;
     for (let index = 0; index < rows.length; index += 1) {
-      next[index + 1] = next[index] + (rows[index].type === "heading" ? HEADING_HEIGHT : ROW_HEIGHT);
+      const fallback = rows[index].type === "heading" ? HEADING_HEIGHT : ROW_HEIGHT;
+      next[index + 1] = next[index] + (rowHeights[rows[index].key] || fallback);
     }
     return next;
-  }, [rows]);
+  }, [rows, rowHeights]);
+
+  function rememberVisibleRowHeights() {
+    const root = scrollerRef.current;
+    if (!root) return;
+    setRowHeights((current) => {
+      let changed = false;
+      const next = { ...current };
+      root.querySelectorAll("[data-row-key]").forEach((node) => {
+        const key = node.getAttribute("data-row-key");
+        const height = Math.ceil(node.getBoundingClientRect().height);
+        if (!key || !height || next[key] === height) return;
+        next[key] = height;
+        changed = true;
+      });
+      return changed ? next : current;
+    });
+  }
+
+  useLayoutEffect(() => {
+    rememberVisibleRowHeights();
+  }, [rows, scrollTop, viewHeight]);
+
+  useEffect(() => {
+    const root = scrollerRef.current;
+    if (!root) return undefined;
+    const observer = new ResizeObserver(() => rememberVisibleRowHeights());
+    root.querySelectorAll("[data-row-key]").forEach((node) => observer.observe(node));
+    return () => observer.disconnect();
+  }, [rows, scrollTop, viewHeight]);
 
   const totalHeight = offsets[rows.length] || 0;
   let start = 0;
@@ -233,13 +272,23 @@ export function VirtualCatalog({ rows, values, resetKey, emptyLabel, onQuantityC
           const top = offsets[rowIndex];
           if (row.type === "heading") {
             return (
-              <div key={row.key} className="brand-heading" style={{ transform: `translateY(${top}px)` }}>
+              <div
+                key={row.key}
+                className="brand-heading"
+                data-row-key={row.key}
+                style={{ transform: `translateY(${top}px)` }}
+              >
                 {row.label}
               </div>
             );
           }
           return (
-            <div key={row.key} className="product-slot" style={{ transform: `translateY(${top}px)` }}>
+            <div
+              key={row.key}
+              className="product-slot"
+              data-row-key={row.key}
+              style={{ transform: `translateY(${top}px)` }}
+            >
               <ProductRow
                 product={row.product}
                 heading={row.heading}

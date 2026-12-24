@@ -7,6 +7,7 @@ import {
   BottomNav,
   OrderSummary,
   PreviewToolbar,
+  QuantityStepper,
   ScanCapture,
   VirtualCatalog,
   buildCatalogRows,
@@ -1151,15 +1152,13 @@ function OrderSheetTable({ page, products, headingById, values, onChange, onComm
                                     .join(" · ")}
                                 </p>
                               </div>
-                              <input
+                              <QuantityStepper
+                                compact
+                                editable={false}
                                 value={value}
-                                {...quantityFieldProps}
-                                onChange={(event) => {
-                                  const next = nextQuantityValue(value, event.target.value);
-                                  onChange(product.id, next.value, next.invalid);
-                                }}
-                                onBlur={() => onCommit?.(product.id)}
-                                aria-label={`Quantity for ${product.product_code || product.product_name}`}
+                                label={product.product_code || product.product_name}
+                                onChange={(next, invalid) => onChange(product.id, next, invalid)}
+                                onCommit={() => onCommit?.(product.id)}
                               />
                             </li>
                           </Fragment>

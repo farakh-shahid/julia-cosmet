@@ -376,20 +376,23 @@ h3 {
 }
 
 .brand-heading {
-  height: 34px;
+  min-height: 34px;
   display: flex;
   align-items: center;
-  padding: 0 0.8rem;
+  padding: 0.35rem 0.8rem;
   background: var(--soft);
   border-bottom: 1px solid var(--line);
   color: var(--navy);
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.02em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
 }
 
 .product-slot {
-  height: 76px;
+  min-height: 76px;
 }
 
 .product-row,
@@ -397,7 +400,8 @@ h3 {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  height: 76px;
+  min-height: 76px;
+  height: auto;
   padding: 0.45rem 0.7rem;
   border-bottom: 1px solid var(--line);
 }
@@ -412,19 +416,20 @@ h3 {
   font-size: 0.95rem;
   font-weight: 600;
   color: var(--ink);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 
 .product-meta {
   margin: 0.1rem 0 0;
   color: var(--muted);
   font-size: 0.78rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 
 .qty-stepper {
@@ -468,6 +473,44 @@ h3 {
 
 .qty-stepper input:focus {
   background: var(--soft);
+}
+
+.qty-stepper.is-compact button,
+.qty-stepper.is-compact .qty-stepper-value {
+  height: 1.85rem;
+  width: 1.7rem;
+  border: 1px solid #8b97ad;
+  background: #fff;
+  color: var(--ink);
+}
+
+.qty-stepper.is-compact button:first-child {
+  border-radius: 0.28rem 0 0 0.28rem;
+}
+
+.qty-stepper.is-compact button:last-child {
+  border-radius: 0 0.28rem 0.28rem 0;
+}
+
+.qty-stepper.is-compact button:disabled {
+  opacity: 0.38;
+}
+
+.qty-stepper.is-compact .qty-stepper-value {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.85rem;
+  border-left: 0;
+  border-right: 0;
+  text-align: center;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.sheet-table-row .qty-stepper.is-compact .qty-stepper-value:not(:empty) {
+  background: var(--orange-wash);
 }
 
 .catalog-empty,
@@ -639,7 +682,6 @@ h3 {
 .order-line .product-name {
   display: block;
   overflow: visible;
-  -webkit-line-clamp: unset;
 }
 
 .order-qty {
@@ -870,9 +912,9 @@ h3 {
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: 0.01em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
 }
 
 .sheet-table-row {
@@ -906,9 +948,9 @@ h3 {
   color: var(--muted);
   font-size: 0.6rem;
   line-height: 1.25;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
 }
 
 .sheet-table-row input {
@@ -1188,6 +1230,20 @@ h3 {
   .sheet-table-row input {
     width: 2.3rem;
     height: 2rem;
+    font-size: 0.78rem;
+  }
+
+  .qty-stepper.is-compact button,
+  .qty-stepper.is-compact .qty-stepper-value {
+    height: 2rem;
+  }
+
+  .qty-stepper.is-compact button {
+    width: 1.85rem;
+  }
+
+  .qty-stepper.is-compact .qty-stepper-value {
+    width: 2rem;
     font-size: 0.78rem;
   }
 }
