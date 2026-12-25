@@ -4,19 +4,21 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "rea
 import {
   Camera,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   ClipboardList,
   Download,
   FileText,
   ImagePlus,
   LoaderCircle,
-  Minus,
+  Mail,
   Package,
-  Pencil,
   Plus,
   ScanLine,
   Search,
+  Share2,
   Table,
   Trash2,
   ZoomIn,
@@ -92,6 +94,7 @@ export function QuantityStepper({ value, label, onChange, onCommit, disabled, co
   const shown = !editable || !focused ? formatDisplayQuantity(value) : value || "";
   const current = Number(value) || 0;
   const atMax = current >= 9999;
+  const removes = current <= 1;
 
   function apply(nextValue) {
     onChange(nextValue, false);
@@ -102,11 +105,12 @@ export function QuantityStepper({ value, label, onChange, onCommit, disabled, co
     <div className={`qty-stepper${compact ? " is-compact" : ""}`}>
       <button
         type="button"
-        aria-label={`Decrease quantity for ${label}`}
+        className="is-trash"
+        aria-label={removes ? `Remove ${label}` : `Reduce quantity for ${label}`}
         disabled={disabled || current <= 0}
-        onClick={() => apply(current <= 1 ? "" : String(current - 1))}
+        onClick={() => apply(removes ? "" : String(current - 1))}
       >
-        <Minus size={compact ? 14 : 18} aria-hidden="true" />
+        <Trash2 size={compact ? 16 : 18} aria-hidden="true" />
       </button>
       {editable ? (
         <input
@@ -153,6 +157,7 @@ const ProductRow = memo(function ProductRow({ product, heading, value, onQuantit
         </p>
       </div>
       <QuantityStepper
+        compact
         value={value || ""}
         label={label}
         onChange={(next, invalid) => onQuantityChange(product.id, next, invalid)}
@@ -162,12 +167,31 @@ const ProductRow = memo(function ProductRow({ product, heading, value, onQuantit
   );
 });
 
+function catalogRange(scrollTop, viewHeight, offsets, count) {
+  if (!count) return { start: 0, end: 0 };
+  let low = 0;
+  let high = count - 1;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (offsets[mid + 1] < scrollTop) low = mid + 1;
+    else high = mid;
+  }
+  const start = Math.max(0, low - OVERSCAN);
+  const visibleBottom = scrollTop + viewHeight;
+  let end = low;
+  while (end < count && offsets[end] < visibleBottom) end += 1;
+  end = Math.min(count, end + OVERSCAN);
+  return { start, end };
+}
+
 export function VirtualCatalog({ rows, values, resetKey, emptyLabel, onQuantityChange, onQuantityCommit }) {
   const scrollerRef = useRef(null);
   const frameRef = useRef(0);
-  const [scrollTop, setScrollTop] = useState(0);
+  const offsetsRef = useRef([0]);
+  const viewHeightRef = useRef(520);
   const [viewHeight, setViewHeight] = useState(520);
   const [rowHeights, setRowHeights] = useState({});
+  const [range, setRange] = useState({ start: 0, end: 24 });
 
   useEffect(() => {
     const el = scrollerRef.current;
@@ -181,8 +205,8 @@ export function VirtualCatalog({ rows, values, resetKey, emptyLabel, onQuantityC
 
   useEffect(() => {
     if (scrollerRef.current) scrollerRef.current.scrollTop = 0;
-    setScrollTop(0);
     setRowHeights({});
+    setRange({ start: 0, end: 24 });
   }, [resetKey]);
 
   const offsets = useMemo(() => {
@@ -194,6 +218,13 @@ export function VirtualCatalog({ rows, values, resetKey, emptyLabel, onQuantityC
     }
     return next;
   }, [rows, rowHeights]);
+  offsetsRef.current = offsets;
+  viewHeightRef.current = viewHeight;
+
+  function syncRange(top = scrollerRef.current?.scrollTop || 0) {
+    const next = catalogRange(top, viewHeightRef.current, offsetsRef.current, rows.length);
+    setRange((current) => (current.start === next.start && current.end === next.end ? current : next));
+  }
 
   function rememberVisibleRowHeights() {
     const root = scrollerRef.current;
@@ -214,7 +245,8 @@ export function VirtualCatalog({ rows, values, resetKey, emptyLabel, onQuantityC
 
   useLayoutEffect(() => {
     rememberVisibleRowHeights();
-  }, [rows, scrollTop, viewHeight]);
+    syncRange();
+  }, [rows, viewHeight, rowHeights]);
 
   useEffect(() => {
     const root = scrollerRef.current;
@@ -222,25 +254,11 @@ export function VirtualCatalog({ rows, values, resetKey, emptyLabel, onQuantityC
     const observer = new ResizeObserver(() => rememberVisibleRowHeights());
     root.querySelectorAll("[data-row-key]").forEach((node) => observer.observe(node));
     return () => observer.disconnect();
-  }, [rows, scrollTop, viewHeight]);
+  }, [rows, viewHeight, range.start, range.end]);
 
   const totalHeight = offsets[rows.length] || 0;
-  let start = 0;
-  let end = rows.length;
-  if (rows.length) {
-    let low = 0;
-    let high = rows.length - 1;
-    while (low < high) {
-      const mid = Math.floor((low + high) / 2);
-      if (offsets[mid + 1] < scrollTop) low = mid + 1;
-      else high = mid;
-    }
-    start = Math.max(0, low - OVERSCAN);
-    const visibleBottom = scrollTop + viewHeight;
-    end = low;
-    while (end < rows.length && offsets[end] < visibleBottom) end += 1;
-    end = Math.min(rows.length, end + OVERSCAN);
-  }
+  const start = Math.min(range.start, rows.length);
+  const end = Math.min(Math.max(range.end, start), rows.length);
 
   if (!rows.length) {
     return (
@@ -262,7 +280,7 @@ export function VirtualCatalog({ rows, values, resetKey, emptyLabel, onQuantityC
         if (frameRef.current) return;
         frameRef.current = requestAnimationFrame(() => {
           frameRef.current = 0;
-          setScrollTop(top);
+          syncRange(top);
         });
       }}
     >
@@ -305,6 +323,20 @@ export function VirtualCatalog({ rows, values, resetKey, emptyLabel, onQuantityC
 }
 
 export function BottomNav({ screen, orderCount, onChange }) {
+  const previousCount = useRef(orderCount);
+  const [badgeBounce, setBadgeBounce] = useState(false);
+
+  useEffect(() => {
+    if (orderCount < previousCount.current && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setBadgeBounce(true);
+      const timer = window.setTimeout(() => setBadgeBounce(false), 320);
+      previousCount.current = orderCount;
+      return () => window.clearTimeout(timer);
+    }
+    previousCount.current = orderCount;
+    return undefined;
+  }, [orderCount]);
+
   const items = [
     { id: "products", label: "Products", icon: Package },
     { id: "table", label: "Table", icon: Table },
@@ -327,7 +359,7 @@ export function BottomNav({ screen, orderCount, onChange }) {
             >
               <span className="nav-icon">
                 <Icon size={20} aria-hidden="true" />
-                {item.id === "order" && orderCount ? <span className="nav-badge">{orderCount > 99 ? "99+" : orderCount}</span> : null}
+                {item.id === "order" && orderCount ? <span className={`nav-badge${badgeBounce ? " is-bounce" : ""}`}>{orderCount > 99 ? "99+" : orderCount}</span> : null}
               </span>
               <span>{item.label}</span>
             </button>
@@ -495,105 +527,332 @@ function MatchButton({ item, selected, featured, searching, onSelect }) {
   );
 }
 
+const CATEGORY_TONES = [
+  { bg: "#e7edff", ink: "#243e9a" },
+  { bg: "#e5f4f1", ink: "#0f5f58" },
+  { bg: "#fff1df", ink: "#8a4b08" },
+  { bg: "#fde8ee", ink: "#9f1239" },
+  { bg: "#f1e9ff", ink: "#5b21b6" },
+  { bg: "#e8f6df", ink: "#3f6212" },
+];
+
+export function orderCategory(item, headingById) {
+  return String(headingById?.get(item.id) || item.brand || "Other products").trim() || "Other products";
+}
+
+const BRAND_MARKS = {
+  "CREAM OF NATURE": "#6D4AE0",
+  "BEAUTIFUL TEXTURES": "#D6336C",
+  "SHEA MOISTURE": "#D98A0B",
+  "STYLIN' DREDZ": "#0E9488",
+};
+
+export function categoryTone(name) {
+  const mark = BRAND_MARKS[String(name || "").trim().toUpperCase()];
+  if (mark) return { bg: `${mark}18`, ink: mark, mark };
+  let hash = 0;
+  for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  const tone = CATEGORY_TONES[hash % CATEGORY_TONES.length];
+  return { ...tone, mark: tone.ink };
+}
+
+function jumpToOrderCategory(index) {
+  const main = document.querySelector(".app-main");
+  const target = document.getElementById(`order-category-${index}`);
+  const bar = document.querySelector(".order-stats-bar");
+  if (!main || !target || !bar) return;
+  const top =
+    target.getBoundingClientRect().top -
+    main.getBoundingClientRect().top +
+    main.scrollTop -
+    bar.getBoundingClientRect().height -
+    8;
+  main.scrollTop = Math.max(0, top);
+}
+
+function categoryIndexInView(count) {
+  const main = document.querySelector(".app-main");
+  const bar = document.querySelector(".order-stats-bar");
+  const marker = (bar?.getBoundingClientRect().bottom ?? 0) + 12;
+  let next = 0;
+  for (let index = 0; index < count; index += 1) {
+    const section = document.getElementById(`order-category-${index}`);
+    if (section && section.getBoundingClientRect().top <= marker) next = index;
+  }
+  const last = document.getElementById(`order-category-${count - 1}`);
+  if (
+    main &&
+    last &&
+    main.scrollTop + main.clientHeight >= main.scrollHeight - 2 &&
+    last.getBoundingClientRect().top < main.getBoundingClientRect().bottom
+  ) {
+    next = count - 1;
+  }
+  return next;
+}
+
+function groupOrderByCategory(order, headingById) {
+  const groups = [];
+  const byName = new Map();
+  for (const item of order) {
+    const name = orderCategory(item, headingById);
+    if (!byName.has(name)) {
+      const group = { name, items: [] };
+      byName.set(name, group);
+      groups.push(group);
+    }
+    byName.get(name).items.push(item);
+  }
+  return groups;
+}
+
 export function OrderSummary({
   order,
-  editingId,
-  editQty,
-  onEditQty,
-  onStartEdit,
-  onCancelEdit,
-  onSaveEdit,
-  onRemove,
+  headingById,
+  quantities,
+  onQuantityChange,
+  onQuantityCommit,
   onReviewPdf,
   onDownload,
-  onGoTable,
-  onGoScan,
+  onEmail,
+  onWhatsApp,
+  onGoProducts,
   busy,
 }) {
-  const totalQuantity = order.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
+  const groups = useMemo(() => groupOrderByCategory(order, headingById), [order, headingById]);
+  const [activeCategory, setActiveCategory] = useState(0);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [actionsOpen, setActionsOpen] = useState(true);
+  const [leaving, setLeaving] = useState({});
+  const leavingTimers = useRef({});
+  const units = order.reduce((sum, item) => sum + (Number(quantities?.[item.id] ?? item.quantity) || 0), 0);
+
+  useEffect(() => () => {
+    Object.values(leavingTimers.current).forEach((timer) => window.clearTimeout(timer));
+  }, []);
+
+  function removeAfterMotion(item) {
+    if (leavingTimers.current[item.id]) return;
+    setLeaving((current) => ({ ...current, [item.id]: true }));
+    const wait = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 420;
+    leavingTimers.current[item.id] = window.setTimeout(() => {
+      delete leavingTimers.current[item.id];
+      onQuantityChange(item.id, "", false);
+      onQuantityCommit(item.id, "");
+      setLeaving((current) => {
+        const next = { ...current };
+        delete next[item.id];
+        return next;
+      });
+    }, wait);
+  }
+
+  useEffect(() => {
+    const selected = document.querySelector(".order-category-chip.is-selected");
+    const row = selected?.closest(".order-category-chips");
+    if (!selected || !row) return;
+    const pad = 8;
+    const left = selected.offsetLeft - pad;
+    const right = selected.offsetLeft + selected.offsetWidth + pad;
+    if (left < row.scrollLeft) row.scrollLeft = Math.max(0, left);
+    else if (right > row.scrollLeft + row.clientWidth) row.scrollLeft = right - row.clientWidth;
+  }, [activeCategory]);
+
+  useEffect(() => {
+    const main = document.querySelector(".app-main");
+    if (!main || !groups.length) return undefined;
+    const update = () => {
+      const next = categoryIndexInView(groups.length);
+      setActiveCategory((current) => (current === next ? current : next));
+    };
+    update();
+    const timer = window.setInterval(update, 120);
+    main.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      window.clearInterval(timer);
+      main.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [groups]);
 
   return (
     <section className="order-screen">
-      <div className="order-stats">
-        <div>
-          <p className="stat-value">{order.length}</p>
-          <p className="stat-label">Selected products</p>
+      {order.length ? (
+        <div className="order-stats-bar">
+          <p className="order-count-badge" aria-live="polite">
+            {order.length} {order.length === 1 ? "product" : "products"} · {groups.length} {groups.length === 1 ? "brand" : "brands"}
+          </p>
+          <div className="order-category-chips" role="navigation" aria-label="Order categories">
+            {groups.map((group, index) => {
+              const tone = categoryTone(group.name);
+              const selected = index === activeCategory;
+              return (
+                <button
+                  key={group.name}
+                  type="button"
+                  className={`order-category-chip${selected ? " is-selected" : ""}`}
+                  aria-current={selected ? "true" : undefined}
+                  onClick={() => {
+                    setActiveCategory(index);
+                    jumpToOrderCategory(index);
+                  }}
+                >
+                  <span className="chip-dot" style={{ background: tone.mark }} />
+                  {group.name}
+                  <span className="chip-count">{group.items.length}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
-        <div>
-          <p className="stat-value">{totalQuantity}</p>
-          <p className="stat-label">Total quantity</p>
-        </div>
-      </div>
+      ) : null}
 
       {order.length ? (
-        <ul className="order-list">
-          {order.map((item) => (
-            <li key={item.id} className="order-line">
-              <div className="product-copy">
-                <p className="product-name">{item.product_name}</p>
-                <p className="product-meta">
-                  {[item.product_code || "No code", `Page ${item.page_number}`].join(" · ")}
-                </p>
-              </div>
-              {editingId === item.id ? (
-                <div className="order-edit">
-                  <input
-                    {...quantityFieldProps}
-                    value={editQty}
-                    aria-label={`Edit quantity for ${item.product_code || item.product_name}`}
-                    onChange={(event) => onEditQty(event.target.value)}
-                  />
-                  <button type="button" className="text-button" onClick={() => onSaveEdit(item)}>
-                    Save
-                  </button>
-                  <button type="button" className="text-button" onClick={onCancelEdit}>
-                    Cancel
-                  </button>
-                </div>
-              ) : (
-                <p className="order-qty">{item.formatted_quantity}</p>
-              )}
-              <div className="order-actions">
-                {editingId === item.id ? null : (
-                  <button
-                    type="button"
-                    aria-label={`Edit quantity for ${item.product_code || item.product_name}`}
-                    onClick={() => onStartEdit(item)}
-                  >
-                    <Pencil size={18} aria-hidden="true" />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  aria-label={`Remove ${item.product_code || item.product_name}`}
-                  onClick={() => onRemove(item)}
-                >
-                  <Trash2 size={18} aria-hidden="true" />
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <div className="order-groups">
+          {groups.map((group, index) => {
+            const tone = categoryTone(group.name);
+            const groupUnits = group.items.reduce((sum, item) => sum + (Number(quantities?.[item.id] ?? item.quantity) || 0), 0);
+            const groupLeaving = group.items.length > 0 && group.items.every((item) => leaving[item.id]);
+            return (
+              <section key={group.name} id={`order-category-${index}`} className={`order-group${groupLeaving ? " is-leaving" : ""}`} aria-label={group.name}>
+                <header className="order-group-head">
+                  <span className="brand-mark" style={{ background: tone.mark }} />
+                  <p className="order-group-name">{group.name}</p>
+                  <p>
+                    {group.items.length} {group.items.length === 1 ? "product" : "products"} · {groupUnits} units
+                  </p>
+                </header>
+                <ul className="order-list" style={{ "--brand": tone.mark }}>
+                  {group.items.map((item) => {
+                    const label = item.product_code || item.product_name;
+                    const rowLeaving = Boolean(leaving[item.id]) && !groupLeaving;
+                    return (
+                      <li key={item.id} className={`order-line${rowLeaving ? " is-leaving" : ""}`}>
+                        <div className="product-copy">
+                          <p className="product-name">{item.product_name}</p>
+                          <p className="product-meta">
+                            <span className="category-chip" style={{ background: tone.bg, color: tone.ink }}>
+                              {group.name}
+                            </span>
+                            {item.size_variant ? <span className="tag">{item.size_variant}</span> : null}
+                            <span className="tag muted">Page {item.page_number}</span>
+                            {item.product_code ? <span className="tag muted">{item.product_code}</span> : null}
+                          </p>
+                        </div>
+                        <div className="order-controls">
+                          <QuantityStepper
+                            compact
+                            disabled={busy || Boolean(leaving[item.id])}
+                            value={quantities?.[item.id] ?? String(item.quantity || "")}
+                            label={label}
+                            onChange={(next, invalid) => {
+                              if (!invalid && !String(next || "").trim()) return;
+                              onQuantityChange(item.id, next, invalid);
+                            }}
+                            onCommit={(next) => {
+                              if (!String(next || "").trim()) {
+                                removeAfterMotion(item);
+                                return;
+                              }
+                              onQuantityCommit(item.id, next);
+                            }}
+                          />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
       ) : (
         <div className="empty-order">
-          <p className="empty-copy">No products in this order yet</p>
-          <button type="button" className="primary-button" onClick={onGoTable}>Go to Table</button>
-          <button type="button" className="secondary-button" onClick={onGoScan}>Scan</button>
+          <div className="empty-order-ico" aria-hidden="true">
+            <ClipboardList size={22} />
+          </div>
+          <h2>Your order is empty</h2>
+          <p>Add products from the catalogue, table or scanner.</p>
+          <button type="button" className="primary-button" onClick={onGoProducts}>Browse products</button>
         </div>
       )}
 
       {order.length ? (
-        <div className="order-cta">
-          <button type="button" className="secondary-button" disabled={busy} onClick={onReviewPdf}>
-            <FileText size={18} aria-hidden="true" />
-            Review PDF
+        <nav className={`actionbar${actionsOpen ? "" : " is-collapsed"}`} aria-label="Order actions">
+          <button
+            type="button"
+            className="actionbar-toggle"
+            aria-expanded={actionsOpen}
+            aria-controls="order-action-buttons"
+            aria-label={actionsOpen ? "Collapse order actions" : "Expand order actions"}
+            onClick={() => setActionsOpen((open) => !open)}
+          >
+            {actionsOpen ? <ChevronDown size={18} aria-hidden="true" /> : <ChevronUp size={18} aria-hidden="true" />}
           </button>
-          <button type="button" className="primary-button" disabled={busy} onClick={onDownload}>
-            <Download size={18} aria-hidden="true" />
-            Download PDF
-          </button>
+          {actionsOpen ? (
+            <div className="actions" id="order-action-buttons">
+              <button type="button" className="btn btn-ghost" disabled={busy} onClick={onReviewPdf} aria-label="Review PDF">
+                <FileText size={16} aria-hidden="true" />
+                Review
+              </button>
+              <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setShareOpen(true)} aria-label="Share order">
+                <Share2 size={16} aria-hidden="true" />
+                Share
+              </button>
+              <button type="button" className="btn btn-primary" disabled={busy} onClick={onDownload}>
+                <Download size={16} aria-hidden="true" />
+                Download PDF
+              </button>
+            </div>
+          ) : null}
+        </nav>
+      ) : null}
+
+      {shareOpen ? (
+        <div className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="share-menu-title">
+          <div className="dialog-card share-sheet">
+            <div className="dialog-body">
+              <h2 id="share-menu-title">Send order</h2>
+              <p className="helper-copy">Send the final PDF from your phone.</p>
+              <button
+                type="button"
+                className="share-opt"
+                onClick={() => {
+                  setShareOpen(false);
+                  onWhatsApp();
+                }}
+              >
+                <span className="share-ico share-ico-wa" aria-hidden="true">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.9 11.9 0 0 0 4.6 4c1.7.7 2.3.8 3.2.7a2.7 2.7 0 0 0 1.8-1.3 2.2 2.2 0 0 0 .1-1.3c0-.1-.2-.2-.4-.3z" />
+                  </svg>
+                </span>
+                <span><b>WhatsApp</b><span>Open WhatsApp with the PDF</span></span>
+              </button>
+              <button
+                type="button"
+                className="share-opt"
+                onClick={() => {
+                  setShareOpen(false);
+                  onEmail();
+                }}
+              >
+                <span className="share-ico" aria-hidden="true">
+                  <Mail size={22} />
+                </span>
+                <span><b>Email</b><span>Open your mail app with the PDF</span></span>
+              </button>
+            </div>
+            <div className="dialog-actions">
+              <button type="button" className="ghost-button" onClick={() => setShareOpen(false)}>
+                Cancel
+              </button>
+            </div>
+          </div>
         </div>
       ) : null}
+
     </section>
   );
 }

@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { uploadPresigned } from "@vercel/blob/client";
-import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { ArrowLeftRight, ChevronLeft, ChevronRight, File, FileText, Search, X } from "lucide-react";
 import {
   BottomNav,
   OrderSummary,
@@ -11,11 +11,14 @@ import {
   ScanCapture,
   VirtualCatalog,
   buildCatalogRows,
+  categoryTone,
   nextQuantityValue,
+  orderCategory,
   productMatchesQuery,
   quantityFieldProps,
 } from "../components/ordering";
 import { filenameFromContentDisposition, orderPdfDownloadFilename } from "../lib/download-filename";
+import { WelcomeUsama } from "../components/welcome";
 
 async function hostedMode() {
   const res = await fetch("/api/config");
@@ -39,7 +42,10 @@ export default function HomePage() {
   const [previewPage, setPreviewPage] = useState(1);
   const [previewZoom, setPreviewZoom] = useState(1);
   const [placing, setPlacing] = useState(false);
+  const [moveOpen, setMoveOpen] = useState(false);
   const [notice, setNotice] = useState("");
+  const [leavingReview, setLeavingReview] = useState({});
+  const leavingReviewTimers = useRef({});
   const [screen, setScreen] = useState("table");
   const [catalog, setCatalog] = useState([]);
   const [sheetQty, setSheetQty] = useState({});
@@ -48,10 +54,17 @@ export default function HomePage() {
   const [catalogQueryDebounced, setCatalogQueryDebounced] = useState("");
   const [tableSearch, setTableSearch] = useState("");
   const [tableSearchDebounced, setTableSearchDebounced] = useState("");
-  const [editingId, setEditingId] = useState(null);
-  const [editQty, setEditQty] = useState("");
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [pdfReviewOpen, setPdfReviewOpen] = useState(false);
+  const [pdfReviewPage, setPdfReviewPage] = useState(1);
+  const [pdfReviewZoom, setPdfReviewZoom] = useState(1);
+  const [pdfReviewStamp, setPdfReviewStamp] = useState(0);
+  const [shareKind, setShareKind] = useState("");
+  const [shareEmail, setShareEmail] = useState("");
+  const [shareReady, setShareReady] = useState(false);
+  const shareFileRef = useRef(null);
   const [uploadOpen, setUploadOpen] = useState(true);
+  const [catalogueOpen, setCatalogueOpen] = useState(false);
   const [headerSearchOpen, setHeaderSearchOpen] = useState(false);
   const [phoneLayout, setPhoneLayout] = useState(false);
   const [restoring, setRestoring] = useState(true);
@@ -59,12 +72,17 @@ export default function HomePage() {
   const photoInputRef = useRef(null);
   const cameraInputRef = useRef(null);
   const pdfIdRef = useRef(null);
+  const catalogRef = useRef([]);
+  const orderRef = useRef([]);
   const sheetSaveTimers = useRef({});
   const sheetPending = useRef({});
+  const reviewSave = useRef(Promise.resolve(true));
   const pdfInputRef = useRef(null);
   const orderTableScrollRef = useRef(null);
   const headerSearchRef = useRef(null);
   pdfIdRef.current = pdf?.id || null;
+  catalogRef.current = catalog;
+  orderRef.current = order;
 
   const ready = pdf?.status === "ready";
   const processing = Boolean(pdf && pdf.status !== "ready" && pdf.status !== "error");
@@ -260,6 +278,24 @@ export default function HomePage() {
   useEffect(() => {
     if (headerSearchOpen) headerSearchRef.current?.focus();
   }, [headerSearchOpen]);
+
+  useEffect(() => {
+    if (!catalogueOpen) return undefined;
+    const onKey = (event) => {
+      if (event.key === "Escape") setCatalogueOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [catalogueOpen]);
+
+  useEffect(() => {
+    if (!pdfReviewOpen) return undefined;
+    const onKey = (event) => {
+      if (event.key === "Escape") setPdfReviewOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pdfReviewOpen]);
 
   useEffect(() => {
     const timer = setTimeout(() => setTableSearchDebounced(tableSearch), 180);
@@ -469,12 +505,72 @@ export default function HomePage() {
     }
   }
 
+  function localFormattedQuantity(value) {
+    const raw = String(value || "").trim();
+    if (!/^\d+$/.test(raw)) return raw;
+    const quantity = Number(raw);
+    if (!Number.isInteger(quantity) || quantity < 1) return raw;
+    return quantity < 10 ? String(quantity).padStart(2, "0") : String(quantity);
+  }
+
+  function rememberScroll() {
+    return {
+      main: document.querySelector(".app-main")?.scrollTop || 0,
+      table: orderTableScrollRef.current?.scrollTop || 0,
+    };
+  }
+
+  function restoreScroll(saved) {
+    requestAnimationFrame(() => {
+      const main = document.querySelector(".app-main");
+      if (main) main.scrollTop = saved.main;
+      if (orderTableScrollRef.current) orderTableScrollRef.current.scrollTop = saved.table;
+    });
+  }
+
+  function applyLocalQuantity(productId, typed, syncSheet = true) {
+    const formatted = typed ? localFormattedQuantity(typed) : "";
+    if (syncSheet) {
+      setSheetQty((current) => {
+        if ((current[productId] || "") === formatted) return current;
+        const next = { ...current };
+        if (formatted) next[productId] = formatted;
+        else delete next[productId];
+        return next;
+      });
+    }
+    setOrder((current) => {
+      if (!formatted) return current.some((item) => item.id === productId) ? current.filter((item) => item.id !== productId) : current;
+      const existing = current.find((item) => item.id === productId);
+      if (existing) {
+        if (existing.formatted_quantity === formatted && String(existing.quantity) === String(Number(typed))) return current;
+        return current.map((item) => (item.id === productId ? { ...item, quantity: Number(typed), formatted_quantity: formatted } : item));
+      }
+      const product = catalogRef.current.find((item) => item.id === productId);
+      if (!product) return current;
+      return [...current, { ...product, quantity: Number(typed), formatted_quantity: formatted }].sort(
+        (a, b) => a.page_number - b.page_number || String(a.product_name).localeCompare(String(b.product_name))
+      );
+    });
+  }
+
+  function mergeSavedQuantities(items, productId, typed) {
+    setSheetQty((current) => {
+      const next = { ...current };
+      for (const item of items) next[item.id] = item.formatted_quantity;
+      if (productId && !typed) delete next[productId];
+      return next;
+    });
+  }
+
   async function reloadOrderList(id) {
     const res = await fetch(`/api/order?pdfId=${id}`);
     const data = await res.json();
     if (!res.ok) return [];
     const items = data.items || [];
+    const saved = rememberScroll();
     setOrder(items);
+    restoreScroll(saved);
     return items;
   }
 
@@ -502,11 +598,11 @@ export default function HomePage() {
         return false;
       }
       setError("");
+      const wasOrdered = orderRef.current.some((item) => item.id === productId);
+      applyLocalQuantity(productId, typed);
       const items = await reloadOrderList(pdfId);
       if (!Object.keys(sheetPending.current).length) {
-        const next = {};
-        for (const item of items) next[item.id] = item.formatted_quantity;
-        setSheetQty(next);
+        mergeSavedQuantities(items, productId, typed);
         setSheetDirty(false);
       }
       return true;
@@ -533,6 +629,7 @@ export default function HomePage() {
     setError("");
     setSheetDirty(true);
     setSheetQty((current) => ({ ...current, [productId]: value }));
+    applyLocalQuantity(productId, String(value || "").trim(), false);
     scheduleSheetSave(productId, value);
   }
 
@@ -567,64 +664,76 @@ export default function HomePage() {
       return false;
     }
     setSheetDirty(false);
+    const removed = items.some((item) => !item.quantity && saved.has(item.productId));
     await refreshOrder(pdf.id);
     return true;
   }
 
-  async function saveEditedQuantity(item) {
-    if (!pdf?.id || !item) return;
-    setError("");
-    setNotice("");
-    setBusy("Saving quantity…");
-    try {
-      const res = await fetch("/api/order", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pdfId: pdf.id, productId: item.id, quantity: editQty }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Invalid quantity.");
-      await refreshOrder(pdf.id);
-      setSheetQty((current) => ({ ...current, [item.id]: data.formatted }));
-      setEditingId(null);
-      setEditQty("");
-      setPreviewPage(item.page_number || 1);
-      setNotice(`Updated ${item.product_name} to ${data.formatted}.`);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy("");
+  function changeReviewQuantity(productId, value, invalid) {
+    if (invalid) {
+      setError("Quantity must be a positive whole number.");
+      return;
     }
+    setError("");
+    setSheetQty((current) => ({ ...current, [productId]: value }));
   }
 
-  async function removeOrderLine(item) {
-    if (!pdf?.id || !item) return;
-    setError("");
-    setNotice("");
-    setBusy("Removing product…");
+  function removeMotionMs() {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 420;
+  }
+
+  function commitReviewQuantity(productId, value) {
+    const typed = String(value ?? "").trim();
+    applyLocalQuantity(productId, typed);
+    reviewSave.current = reviewSave.current.then(() => persistReviewQuantity(productId, typed));
+    return reviewSave.current;
+  }
+
+  function commitDownloadReviewQuantity(productId, value) {
+    const typed = String(value ?? "").trim();
+    if (typed) {
+      changeReviewQuantity(productId, typed, false);
+      commitReviewQuantity(productId, typed);
+      return;
+    }
+    if (leavingReviewTimers.current[productId]) return;
+    setLeavingReview((current) => ({ ...current, [productId]: true }));
+    leavingReviewTimers.current[productId] = window.setTimeout(() => {
+      delete leavingReviewTimers.current[productId];
+      changeReviewQuantity(productId, "", false);
+      commitReviewQuantity(productId, "");
+      setLeavingReview((current) => {
+        const next = { ...current };
+        delete next[productId];
+        return next;
+      });
+    }, removeMotionMs());
+  }
+
+  async function persistReviewQuantity(productId, typed) {
+    const pdfId = pdfIdRef.current;
+    if (!pdfId) return false;
+    if (typed && (!/^\d+$/.test(typed) || Number(typed) < 1)) {
+      setError("Quantity must be a positive whole number.");
+      return false;
+    }
     try {
       const res = await fetch("/api/order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pdfId: pdf.id, items: [{ productId: item.id, quantity: "" }] }),
+        body: JSON.stringify({ pdfId, items: [{ productId, quantity: typed }] }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Could not remove that product.");
-      await refreshOrder(pdf.id);
-      setSheetQty((current) => {
-        const next = { ...current };
-        delete next[item.id];
-        return next;
-      });
-      if (editingId === item.id) {
-        setEditingId(null);
-        setEditQty("");
-      }
-      setNotice(`Removed ${item.product_name} from the order.`);
+      if (!res.ok) throw new Error(data.error || "Could not save that quantity.");
+      setError("");
+      applyLocalQuantity(productId, typed);
+      const items = await reloadOrderList(pdfId);
+      mergeSavedQuantities(items, productId, typed);
+      setSheetDirty(false);
+      return true;
     } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy("");
+      setError(err.message || "Could not save that quantity.");
+      return false;
     }
   }
 
@@ -658,13 +767,25 @@ export default function HomePage() {
   async function reviewPdf() {
     if (!pdf?.id) return;
     setError("");
-    setBusy("Saving quantities…");
+    setBusy("Preparing PDF…");
     try {
       const ok = await saveSheetQuantities();
       if (!ok) return;
+      const res = await fetch("/api/pdf/export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pdfId: pdf.id }),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || "Could not prepare the PDF.");
+      }
+      await res.blob();
       const first = order[0];
-      if (first?.page_number) setPreviewPage(first.page_number);
-      setScreen("preview");
+      setPdfReviewPage(first?.page_number || 1);
+      setPdfReviewZoom(1);
+      setPdfReviewStamp(Date.now());
+      setPdfReviewOpen(true);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -672,9 +793,94 @@ export default function HomePage() {
     }
   }
 
+  async function prepareSharePdf() {
+    setShareReady(false);
+    shareFileRef.current = null;
+    setError("");
+    setBusy("Preparing PDF…");
+    try {
+      const ok = await saveSheetQuantities();
+      if (!ok) return;
+      const res = await fetch("/api/pdf/export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pdfId: pdf.id }),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || "Could not prepare the PDF.");
+      }
+      const blob = await res.blob();
+      const filename =
+        filenameFromContentDisposition(res.headers.get("Content-Disposition")) || orderPdfDownloadFilename();
+      shareFileRef.current = new File([blob], filename, { type: "application/pdf" });
+      setShareReady(true);
+    } catch (err) {
+      setError(err.message);
+      setShareKind("");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  function openShare(kind) {
+    if (!pdf?.id) return;
+    setShareKind(kind);
+    setShareEmail("");
+    prepareSharePdf();
+  }
+
+  function downloadShareFile(file) {
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = file.name;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function confirmShare() {
+    const file = shareFileRef.current;
+    if (!file) return;
+    const email = shareEmail.trim();
+    if (shareKind === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setError("Enter a valid email address.");
+      return;
+    }
+    setError("");
+    const shareData = {
+      files: [file],
+      title: "Order PDF",
+      text: shareKind === "email" ? `Order PDF for ${email}` : "Order PDF",
+    };
+    try {
+      if (navigator.canShare?.(shareData)) {
+        await navigator.share(shareData);
+        setShareKind("");
+        return;
+      }
+    } catch (err) {
+      if (err?.name === "AbortError") return;
+    }
+    downloadShareFile(file);
+    if (shareKind === "email") {
+      window.location.href = `mailto:${email}?subject=${encodeURIComponent("Order PDF")}`;
+    } else {
+      window.open("https://wa.me/", "_blank", "noopener");
+    }
+    setNotice(
+      shareKind === "email"
+        ? "PDF downloaded. Attach it in the email that opened."
+        : "PDF downloaded. Attach it in WhatsApp."
+    );
+    setShareKind("");
+  }
+
   async function downloadPdf() {
     if (!pdf?.id) return;
     setError("");
+    const saved = await reviewSave.current;
+    if (saved === false) return;
     setReviewOpen(false);
     setBusy("Writing quantities into the original PDF…");
     try {
@@ -738,8 +944,8 @@ export default function HomePage() {
           : product
       )
     );
-    setPlacing(false);
-    setNotice("Quantity box saved.");
+    setPlacing(true);
+    setNotice("Quantity box saved. Tap again if you want a different spot.");
   }
 
   const progressPct = useMemo(() => {
@@ -750,9 +956,9 @@ export default function HomePage() {
   const showUpload = !restoring && !processing && (!ready || uploadOpen);
 
   return (
-    <div className={`app-shell ${ready ? "has-nav" : ""} ${ready && screen === "table" ? "is-table-screen" : ""}`}>
+    <div className={`app-shell ${ready ? "has-nav" : ""} ${ready && screen === "table" ? "is-table-screen" : ""} ${ready && screen === "order" && order.length ? "is-order-screen" : ""}`}>
+      <WelcomeUsama />
       <header className={`app-header ${ready ? "is-compact" : ""} ${headerSearchOpen ? "is-searching" : ""}`}>
-        <h1 className="sr-only">Julia Cosmet</h1>
         <div className="header-sheet">
           {headerSearchOpen ? (
             <label className="header-search">
@@ -768,13 +974,14 @@ export default function HomePage() {
                 onKeyDown={(event) => {
                   if (event.key === "Escape") setHeaderSearchOpen(false);
                 }}
-                placeholder="Search name, brand, or code"
+                placeholder="Search products"
                 autoComplete="off"
               />
             </label>
           ) : (
             <div className="sheet-copy">
-              <p className="pdf-name">{pdf ? pdf.name : "Upload an order sheet"}</p>
+              <p className="eyebrow">Order sheet</p>
+              <h1 className="title">Julia Cosmet</h1>
             </div>
           )}
           <div className="header-actions">
@@ -794,41 +1001,53 @@ export default function HomePage() {
                 aria-label="Search name, brand, or code"
                 onClick={() => setHeaderSearchOpen(true)}
               >
-                <Search size={16} aria-hidden="true" />
+                <Search size={18} aria-hidden="true" />
               </button>
             ) : null}
-            {ready ? (
-              <>
-                <button
-                  type="button"
-                  className="header-change header-view-pdf"
-                  disabled={Boolean(busy)}
-                  onClick={() => setScreen("preview")}
-                >
-                  View PDF
-                </button>
-                <button
-                  type="button"
-                  className="header-change"
-                  disabled={Boolean(busy)}
-                  onClick={() => {
-                    setUploadOpen(true);
-                    pdfInputRef.current?.click();
-                  }}
-                >
-                  Change
-                </button>
-              </>
+            {headerSearchOpen ? (
+              <button
+                type="button"
+                className="header-icon"
+                aria-label="Close search"
+                onClick={() => setHeaderSearchOpen(false)}
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
             ) : null}
           </div>
         </div>
       </header>
 
-      <main className={`app-main ${ready && (screen === "products" || screen === "table") ? "is-catalog" : ""} ${ready && screen === "table" ? "is-table" : ""}`}>
+      {ready && !showUpload ? (
+        <section className="source" aria-label="Source catalogue">
+          <div className="file-ico" aria-hidden="true">
+            <FileText size={20} />
+          </div>
+          <div className="source-meta">
+            <div className="source-name">{pdf.name}</div>
+            <div className="source-sub">
+              {pdf.pageCount} {pdf.pageCount === 1 ? "page" : "pages"}
+            </div>
+          </div>
+          <button type="button" className="link-btn" disabled={Boolean(busy)} onClick={() => setScreen("preview")}>
+            View
+          </button>
+          <button
+            type="button"
+            className="link-btn"
+            disabled={Boolean(busy)}
+            onClick={() => setCatalogueOpen(true)}
+          >
+            Change
+          </button>
+        </section>
+      ) : null}
+
+      <main className={`app-main ${ready && (screen === "products" || screen === "table") ? "is-catalog" : ""} ${ready && screen === "table" ? "is-table" : ""} ${ready && screen === "order" ? "is-order" : ""} ${ready && screen === "preview" ? "is-preview" : ""}`}>
         {restoring ? <p className="empty-copy" role="status">Loading your order sheet…</p> : null}
         {error ? <div className="banner banner-error" role="alert">{error}</div> : null}
         {notice ? <div className="banner banner-ok" role="status">{notice}</div> : null}
-        {busy ? <div className="banner banner-busy" role="status">{busy}</div> : null}
+        {busy && !/^(Preparing PDF|Saving quantities|Writing quantities)/.test(busy) ? <div className="banner banner-busy" role="status">{busy}</div> : null}
 
         {processing ? (
           <div className="progress-block" role="status" aria-live="polite">
@@ -969,54 +1188,89 @@ export default function HomePage() {
         {ready && screen === "order" ? (
           <OrderSummary
             order={order}
-            editingId={editingId}
-            editQty={editQty}
+            headingById={headingById}
+            quantities={sheetQty}
             busy={Boolean(busy)}
-            onEditQty={(value) => {
-              const next = nextQuantityValue(editQty, value);
-              setEditQty(next.value);
-              setError(next.invalid ? "Quantity must be a positive whole number." : "");
-            }}
-            onStartEdit={(item) => {
-              setEditingId(item.id);
-              setEditQty(String(item.quantity || ""));
-              setError("");
-            }}
-            onCancelEdit={() => {
-              setEditingId(null);
-              setEditQty("");
-              setError("");
-            }}
-            onSaveEdit={saveEditedQuantity}
-            onRemove={removeOrderLine}
+            onQuantityChange={changeReviewQuantity}
+            onQuantityCommit={commitReviewQuantity}
             onReviewPdf={reviewPdf}
             onDownload={openDownloadReview}
-            onGoTable={() => setScreen("table")}
-            onGoScan={() => setScreen("scan")}
+            onEmail={() => openShare("email")}
+            onWhatsApp={() => openShare("whatsapp")}
+            onGoProducts={() => setScreen("products")}
           />
         ) : null}
 
         {ready && screen === "preview" ? (
           <section className="preview-screen">
-            <PreviewToolbar
-              page={previewPage}
-              pageCount={pdf.pageCount}
-              zoom={previewZoom}
-              onPrevious={() => setPreviewPage((page) => Math.max(1, page - 1))}
-              onNext={() => setPreviewPage((page) => Math.min(pdf.pageCount, page + 1))}
-              onZoomIn={() => setPreviewZoom((zoom) => Math.min(2.5, Number((zoom + 0.25).toFixed(2))))}
-              onZoomOut={() => setPreviewZoom((zoom) => Math.max(1, Number((zoom - 0.25).toFixed(2))))}
-            />
-            <button
-              type="button"
-              className="ghost-button place-button"
-              onClick={() => setPlacing((value) => !value)}
-              disabled={!selected}
-            >
-              {placing ? "Tap the quantity box" : "Set quantity box manually"}
-            </button>
+            <div className="preview-controls">
+              <PreviewToolbar
+                page={previewPage}
+                pageCount={pdf.pageCount}
+                zoom={previewZoom}
+                onPrevious={() => {
+                  setPreviewPage((page) => Math.max(1, page - 1));
+                  setPlacing(false);
+                  setMoveOpen(false);
+                }}
+                onNext={() => {
+                  setPreviewPage((page) => Math.min(pdf.pageCount, page + 1));
+                  setPlacing(false);
+                  setMoveOpen(false);
+                }}
+                onZoomIn={() => setPreviewZoom((zoom) => Math.min(2.5, Number((zoom + 0.25).toFixed(2))))}
+                onZoomOut={() => setPreviewZoom((zoom) => Math.max(1, Number((zoom - 0.25).toFixed(2))))}
+              />
+              <button type="button" className="primary-button" disabled={!order.length && !sheetDirty} onClick={openDownloadReview}>
+                Download PDF
+              </button>
+            </div>
+            <div className="preview-move">
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => {
+                  if (moveOpen) {
+                    setMoveOpen(false);
+                    setPlacing(false);
+                    return;
+                  }
+                  setMoveOpen(true);
+                  setPlacing(Boolean(selected && selected.page_number === previewPage));
+                }}
+              >
+                {moveOpen ? "Cancel move" : "Move quantity box"}
+              </button>
+              {moveOpen ? (
+                <label className="preview-move-pick">
+                  Choose the product
+                  <select
+                    value={selected?.page_number === previewPage ? selected.id : ""}
+                    onChange={(event) => {
+                      const product = catalog.find((item) => item.id === event.target.value) || null;
+                      setSelected(product);
+                      setPlacing(Boolean(product));
+                    }}
+                  >
+                    <option value="">Select a product</option>
+                    {catalog
+                      .filter((product) => product.page_number === previewPage)
+                      .map((product) => (
+                        <option key={product.id} value={product.id}>
+                          {[product.product_code, product.product_name].filter(Boolean).join(" · ")}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              ) : null}
+              <p className="helper-copy">
+                {placing && selected
+                  ? `Tap the sheet where ${selected.product_name} quantity should be written.`
+                  : "If a quantity box is in the wrong place, choose the product and tap the correct spot."}
+              </p>
+            </div>
             <div className="preview-stage">
-              <div className="preview-canvas" style={{ width: `${previewZoom * 100}%` }}>
+              <div className={`preview-canvas${placing ? " is-placing" : ""}`} style={{ width: `${previewZoom * 100}%` }}>
                 <img
                   src={`/api/pdf/${pdf.id}/page/${previewPage}`}
                   alt={`PDF page ${previewPage}`}
@@ -1042,37 +1296,186 @@ export default function HomePage() {
             <p className="helper-copy">
               Check the quantities on this page before downloading. Empty a box to remove that product. Use zoom to inspect the sheet.
             </p>
-            <button type="button" className="primary-button" disabled={!order.length && !sheetDirty} onClick={openDownloadReview}>
-              Download PDF
-            </button>
           </section>
         ) : null}
       </main>
 
       {ready ? <BottomNav screen={screen} orderCount={order.length} onChange={setScreen} /> : null}
 
+      {catalogueOpen && pdf ? (
+        <div
+          className="dialog-backdrop catalogue-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="catalogue-sheet-title"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setCatalogueOpen(false);
+          }}
+        >
+          <div className="catalogue-sheet">
+            <div className="catalogue-handle" aria-hidden="true" />
+            <h2 id="catalogue-sheet-title">Catalogue</h2>
+            <p className="catalogue-meta">
+              {pdf.name} · {pdf.pageCount} {pdf.pageCount === 1 ? "page" : "pages"}
+              {catalog.length ? ` · ${catalog.length} products` : ""}
+            </p>
+            <button
+              type="button"
+              className="catalogue-option is-primary"
+              onClick={() => {
+                setCatalogueOpen(false);
+                setScreen("preview");
+              }}
+            >
+              <span className="catalogue-ico" aria-hidden="true">
+                <File size={22} />
+              </span>
+              <span>
+                <b>View catalogue PDF</b>
+                <span>Open the original supplier sheet</span>
+              </span>
+            </button>
+            <button
+              type="button"
+              className="catalogue-option"
+              onClick={() => {
+                setCatalogueOpen(false);
+                pdfInputRef.current?.click();
+              }}
+            >
+              <span className="catalogue-ico is-muted" aria-hidden="true">
+                <ArrowLeftRight size={22} />
+              </span>
+              <span>
+                <b>Change catalogue</b>
+                <span>Upload a newer order sheet PDF</span>
+              </span>
+            </button>
+            <button
+              type="button"
+              className="catalogue-remove"
+              onClick={() => {
+                setCatalogueOpen(false);
+                deletePdf();
+              }}
+            >
+              Remove PDF
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {pdfReviewOpen ? (
+        <div className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="pdf-review-title">
+          <div className="dialog-card pdf-review-card">
+            <div className="dialog-body">
+              <div className="pdf-review-head">
+                <h2 id="pdf-review-title">Review PDF</h2>
+                <button type="button" className="ghost-button" onClick={() => setPdfReviewOpen(false)}>
+                  Close
+                </button>
+              </div>
+              <PreviewToolbar
+                page={pdfReviewPage}
+                pageCount={pdf.pageCount}
+                zoom={pdfReviewZoom}
+                onPrevious={() => setPdfReviewPage((page) => Math.max(1, page - 1))}
+                onNext={() => setPdfReviewPage((page) => Math.min(pdf.pageCount, page + 1))}
+                onZoomIn={() => setPdfReviewZoom((zoom) => Math.min(2.5, Number((zoom + 0.25).toFixed(2))))}
+                onZoomOut={() => setPdfReviewZoom((zoom) => Math.max(1, Number((zoom - 0.25).toFixed(2))))}
+              />
+              <div className="pdf-review-stage">
+                <div className="pdf-review-canvas" style={{ width: `${pdfReviewZoom * 100}%` }}>
+                  <img
+                    src={`/api/pdf/${pdf.id}/review-page/${pdfReviewPage}?v=${pdfReviewStamp}`}
+                    alt={`Reviewed PDF page ${pdfReviewPage}`}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {shareKind ? (
+        <div className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="share-order-title">
+          <div className="dialog-card">
+            <div className="dialog-body">
+              <h2 id="share-order-title">{shareKind === "email" ? "Email PDF" : "WhatsApp PDF"}</h2>
+              <p className="helper-copy">
+                {shareKind === "email"
+                  ? "Enter the email address. On a phone, choose Gmail or your mail app and the PDF will be attached."
+                  : "On a phone, choose WhatsApp and the PDF will be attached."}
+              </p>
+              {shareKind === "email" ? (
+                <label className="share-email">
+                  Send to
+                  <input
+                    type="email"
+                    inputMode="email"
+                    autoComplete="email"
+                    value={shareEmail}
+                    onChange={(event) => setShareEmail(event.target.value)}
+                    placeholder="name@example.com"
+                  />
+                </label>
+              ) : null}
+              <p className="helper-copy share-status">{shareReady ? "PDF is ready." : "Preparing the PDF…"}</p>
+            </div>
+            <div className="dialog-actions">
+              <button type="button" className="primary-button" disabled={!shareReady || Boolean(busy)} onClick={confirmShare}>
+                {shareKind === "email" ? "Open email" : "Open WhatsApp"}
+              </button>
+              <button type="button" className="ghost-button" onClick={() => setShareKind("")}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {reviewOpen ? (
         <div className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="download-review-title">
           <div className="dialog-card">
-            <h2 id="download-review-title">Review order before download</h2>
-            <p className="helper-copy">Check every product and quantity. Remove a line if it should not be written on the PDF.</p>
-            {order.length ? (
-              order.map((item) => (
-                <div key={item.id} className="review-line">
-                  <div>
-                    <p className="product-name">{item.product_name}</p>
-                    <p className="product-meta">
-                      {item.product_code || "No code"} · page {item.page_number} · qty {item.formatted_quantity}
-                    </p>
-                  </div>
-                  <button type="button" className="ghost-button" onClick={() => removeOrderLine(item)}>
-                    Remove
-                  </button>
-                </div>
-              ))
-            ) : (
-              <p className="empty-copy">No products left in the order.</p>
-            )}
+            <div className="dialog-body">
+              <h2 id="download-review-title">Review order before download</h2>
+              <p className="helper-copy">Check every product, category, and quantity. Use plus to add, or trash to reduce. At 1, trash removes the product.</p>
+              {order.length ? (
+                order.map((item) => {
+                  const category = orderCategory(item, headingById);
+                  const tone = categoryTone(category);
+                  const label = item.product_code || item.product_name;
+                  return (
+                    <div key={item.id} className={`review-line${leavingReview[item.id] ? " is-leaving" : ""}`}>
+                      <div className="review-copy">
+                        <p className="product-name">{item.product_name}</p>
+                        <p className="product-meta">
+                          {item.product_code || "No code"} · page {item.page_number}
+                        </p>
+                        <span className="category-chip" style={{ background: tone.bg, color: tone.ink }}>
+                          {category}
+                        </span>
+                      </div>
+                      <div className="review-controls">
+                        <QuantityStepper
+                          compact
+                          disabled={Boolean(leavingReview[item.id])}
+                          value={sheetQty[item.id] ?? String(item.quantity || "")}
+                          label={label}
+                          onChange={(next, invalid) => {
+                            if (!invalid && !String(next || "").trim()) return;
+                            changeReviewQuantity(item.id, next, invalid);
+                          }}
+                          onCommit={(next) => commitDownloadReviewQuantity(item.id, next)}
+                        />
+                      </div>
+                    </div>
+                  );
+                })
+              ) : (
+                <p className="empty-copy">No products left in the order.</p>
+              )}
+            </div>
             <div className="dialog-actions">
               <button type="button" className="primary-button" onClick={downloadPdf} disabled={!order.length}>
                 Confirm and download
@@ -1222,7 +1625,7 @@ function SheetQuantityInputs({ page, products, values, onChange, onCommit }) {
               onBlur={() => onCommit?.(product.id)}
               aria-label={`Quantity for ${product.product_code || product.product_name}`}
               title={`${product.product_code || ""} ${product.product_name}`.trim()}
-              className="absolute rounded-sm border border-sky-500 bg-white/80 px-0 text-transparent caret-stone-900 outline-none focus:border-orange-500 focus:bg-white"
+              className="qty-overlay absolute rounded-sm bg-white/80 px-0 text-transparent caret-stone-900 outline-none focus:bg-white"
               style={{ left, top, width, height }}
             />
             <span
@@ -1257,22 +1660,10 @@ function PreviewMarkers({ page, orderItems, selected }) {
     <>
       {selected?.qty_x != null && !orderItems.some((item) => item.id === selected.id) ? (
         <div
-          className="pointer-events-none absolute rounded-sm border-2 border-sky-500"
+          className="qty-marker pointer-events-none absolute rounded-sm"
           style={boxStyle(selected)}
         />
       ) : null}
-      {orderItems.map((item) =>
-        item.qty_x == null ? null : (
-          <div
-            key={item.id}
-            className="pointer-events-none absolute flex items-center justify-center rounded-sm border-2 border-yellow-500 bg-yellow-300/80 text-[10px] font-bold text-stone-900"
-            style={boxStyle(item)}
-            title={`${item.product_name} · ${item.formatted_quantity}`}
-          >
-            {item.formatted_quantity}
-          </div>
-        )
-      )}
     </>
   );
 }
