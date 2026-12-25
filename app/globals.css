@@ -126,14 +126,14 @@ h3 {
   top: 0;
   z-index: 30;
   display: grid;
-  padding: calc(18px + env(safe-area-inset-top, 0px)) 20px 64px;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 20px 46px;
   background: var(--accent);
   color: #fff;
   border-radius: 0 0 24px 24px;
 }
 
 .app-header.is-searching {
-  padding-bottom: 64px;
+  padding-bottom: 46px;
 }
 
 .header-sheet,
@@ -166,7 +166,7 @@ h3 {
 }
 
 .title {
-  margin: 2px 0 0;
+  margin: 1px 0 0;
   font-size: 22px;
   font-weight: 700;
   letter-spacing: -0.01em;
@@ -342,7 +342,7 @@ h3 {
 .app-main {
   width: 100%;
   margin: 0 auto;
-  padding: 0.85rem 16px 1.25rem;
+  padding: 0.55rem 16px 1.25rem;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
@@ -2279,22 +2279,22 @@ h3 {
 }
 
 .source {
-  margin: -44px 16px 0;
+  margin: -34px 16px 0;
   background: var(--panel);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
-  padding: 14px 14px 14px 16px;
+  padding: 8px 8px 8px 10px;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   position: relative;
   z-index: 31;
 }
 
 .file-ico {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
   background: var(--orange-wash);
   color: var(--accent);
   display: grid;
@@ -2305,9 +2305,14 @@ h3 {
 .source-meta {
   min-width: 0;
   flex: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
 }
 
 .source-name {
+  min-width: 0;
+  flex: 1;
   font-weight: 600;
   font-size: 14px;
   white-space: nowrap;
@@ -2315,17 +2320,11 @@ h3 {
   text-overflow: ellipsis;
 }
 
-.source-sub {
-  font-size: 12.5px;
-  color: var(--dim);
-  margin-top: 1px;
-}
-
 .link-btn {
   font-size: 13.5px;
   font-weight: 600;
   color: var(--accent);
-  padding: 8px 10px;
+  padding: 8px 8px;
   border-radius: 10px;
   background: transparent;
 }
