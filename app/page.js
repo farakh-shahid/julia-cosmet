@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { uploadPresigned } from "@vercel/blob/client";
-import { ArrowLeftRight, File, FileText, Search, X } from "lucide-react";
+import { ArrowLeftRight, File as FileIcon, FileText, Search, X } from "lucide-react";
 import {
   BottomNav,
   OrderSummary,
@@ -1308,7 +1308,7 @@ export default function HomePage() {
               }}
             >
               <span className="catalogue-ico" aria-hidden="true">
-                <File size={22} />
+                <FileIcon size={22} />
               </span>
               <span>
                 <b>View catalogue PDF</b>

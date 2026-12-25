@@ -650,6 +650,84 @@ function groupOrderByCategory(order, headingById) {
   return groups;
 }
 
+function OrderSwipeRow({ leaving, swipeLeaving, disabled, onDelete, className, children }) {
+  const rowRef = useRef(null);
+  const gesture = useRef(null);
+  const offsetRef = useRef(0);
+  const [offset, setOffset] = useState(0);
+  const [swiping, setSwiping] = useState(false);
+
+  function setSwipe(value) {
+    offsetRef.current = value;
+    setOffset(value);
+  }
+
+  function endGesture() {
+    gesture.current = null;
+    setSwiping(false);
+  }
+
+  return (
+    <li
+      ref={rowRef}
+      className={`${className}${swiping ? " is-swiping" : ""}${swipeLeaving ? " is-swipe-delete" : ""}`}
+      style={{ "--swipe": `${offset}px` }}
+      onPointerDown={(event) => {
+        if (disabled || leaving) return;
+        if (event.pointerType === "mouse" && event.button !== 0) return;
+        if (event.target.closest("button, input, a, label")) return;
+        gesture.current = {
+          id: event.pointerId,
+          x: event.clientX,
+          y: event.clientY,
+          axis: null,
+        };
+      }}
+      onPointerMove={(event) => {
+        const current = gesture.current;
+        if (!current || current.id !== event.pointerId) return;
+        const dx = event.clientX - current.x;
+        const dy = event.clientY - current.y;
+        if (!current.axis) {
+          if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+          current.axis = dx > 8 && Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+          if (current.axis === "x") {
+            setSwiping(true);
+            rowRef.current?.setPointerCapture?.(event.pointerId);
+          }
+        }
+        if (current.axis !== "x") return;
+        event.preventDefault();
+        const width = rowRef.current?.offsetWidth || 1;
+        setSwipe(Math.max(0, Math.min(width, dx)));
+      }}
+      onPointerUp={(event) => {
+        const current = gesture.current;
+        if (!current || current.id !== event.pointerId) return;
+        const width = rowRef.current?.offsetWidth || 1;
+        const commit = current.axis === "x" && offsetRef.current >= Math.max(88, width * 0.42);
+        endGesture();
+        if (commit) {
+          setSwipe(width);
+          onDelete();
+          return;
+        }
+        setSwipe(0);
+      }}
+      onPointerCancel={() => {
+        endGesture();
+        setSwipe(0);
+      }}
+    >
+      <span className="order-swipe-fill" aria-hidden="true">
+        <Trash2 size={18} />
+        <span>Delete</span>
+      </span>
+      <div className="order-swipe-body">{children}</div>
+    </li>
+  );
+}
+
 export function OrderSummary({
   order,
   headingById,
@@ -668,6 +746,7 @@ export function OrderSummary({
   const [shareOpen, setShareOpen] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(true);
   const [leaving, setLeaving] = useState({});
+  const [swipeLeaving, setSwipeLeaving] = useState({});
   const leavingTimers = useRef({});
   const units = order.reduce((sum, item) => sum + (Number(quantities?.[item.id] ?? item.quantity) || 0), 0);
 
@@ -675,8 +754,9 @@ export function OrderSummary({
     Object.values(leavingTimers.current).forEach((timer) => window.clearTimeout(timer));
   }, []);
 
-  function removeAfterMotion(item) {
+  function removeAfterMotion(item, fromSwipe = false) {
     if (leavingTimers.current[item.id]) return;
+    if (fromSwipe) setSwipeLeaving((current) => ({ ...current, [item.id]: true }));
     setLeaving((current) => ({ ...current, [item.id]: true }));
     const wait = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 420;
     leavingTimers.current[item.id] = window.setTimeout(() => {
@@ -684,6 +764,11 @@ export function OrderSummary({
       onQuantityChange(item.id, "", false);
       onQuantityCommit(item.id, "");
       setLeaving((current) => {
+        const next = { ...current };
+        delete next[item.id];
+        return next;
+      });
+      setSwipeLeaving((current) => {
         const next = { ...current };
         delete next[item.id];
         return next;
@@ -772,7 +857,14 @@ export function OrderSummary({
                     const label = item.product_code || item.product_name;
                     const rowLeaving = Boolean(leaving[item.id]) && !groupLeaving;
                     return (
-                      <li key={item.id} className={`order-line${rowLeaving ? " is-leaving" : ""}`}>
+                      <OrderSwipeRow
+                        key={item.id}
+                        className={`order-line${rowLeaving ? " is-leaving" : ""}`}
+                        leaving={Boolean(leaving[item.id])}
+                        swipeLeaving={Boolean(swipeLeaving[item.id])}
+                        disabled={busy}
+                        onDelete={() => removeAfterMotion(item, true)}
+                      >
                         <div className="product-copy">
                           <p className="product-name">{item.product_name}</p>
                           <p className="product-meta">
@@ -803,7 +895,7 @@ export function OrderSummary({
                             }}
                           />
                         </div>
-                      </li>
+                      </OrderSwipeRow>
                     );
                   })}
                 </ul>

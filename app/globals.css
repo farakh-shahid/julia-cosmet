@@ -1067,15 +1067,50 @@ h3 {
 }
 
 .order-line {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+  position: relative;
+  display: block;
   min-height: 0;
-  padding: 14px 12px 14px 14px;
+  padding: 0;
   border: 0;
   border-top: 1px solid var(--bg-2);
   border-radius: 0;
-  background: transparent;
+  background: #d64545;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+.order-swipe-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: max(5.5rem, var(--swipe, 0px));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 16px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.order-swipe-body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 12px 14px 14px;
+  background: var(--panel);
+  transform: translateX(var(--swipe, 0px));
+  transition: transform 0.18s ease;
+}
+
+.order-line.is-swiping .order-swipe-body {
+  transition: none;
+}
+
+.order-line.is-swipe-delete {
+  background: #d64545;
 }
 
 .order-controls {
@@ -1369,7 +1404,8 @@ h3 {
 @media (prefers-reduced-motion: reduce) {
   .pager-btn,
   .pager-dot,
-  .brand-heading svg {
+  .brand-heading svg,
+  .order-swipe-body {
     transition: none;
   }
 }
@@ -1755,6 +1791,10 @@ h3 {
   .review-line.is-leaving {
     animation: order-slide-away 0.42s cubic-bezier(.4, 0, .2, 1) forwards;
   }
+
+  .order-line.is-leaving.is-swipe-delete {
+    animation-name: order-swipe-away;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1762,6 +1802,25 @@ h3 {
   .order-group.is-leaving,
   .review-line.is-leaving {
     display: none;
+  }
+}
+
+@keyframes order-swipe-away {
+  0% {
+    max-height: 24rem;
+    opacity: 1;
+  }
+  55% {
+    max-height: 24rem;
+    opacity: 1;
+  }
+  100% {
+    max-height: 0;
+    min-height: 0;
+    opacity: 0;
+    border-top-width: 0;
+    padding-top: 0;
+    padding-bottom: 0;
   }
 }
 
