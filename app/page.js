@@ -52,7 +52,7 @@ export default function HomePage() {
   const [editQty, setEditQty] = useState("");
   const [reviewOpen, setReviewOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(true);
-  const [productsSearchOpen, setProductsSearchOpen] = useState(false);
+  const [headerSearchOpen, setHeaderSearchOpen] = useState(false);
   const [phoneLayout, setPhoneLayout] = useState(false);
   const [restoring, setRestoring] = useState(true);
   const pollRef = useRef(null);
@@ -63,7 +63,7 @@ export default function HomePage() {
   const sheetPending = useRef({});
   const pdfInputRef = useRef(null);
   const orderTableScrollRef = useRef(null);
-  const productsSearchRef = useRef(null);
+  const headerSearchRef = useRef(null);
   pdfIdRef.current = pdf?.id || null;
 
   const ready = pdf?.status === "ready";
@@ -254,12 +254,12 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
-    if (screen !== "products") setProductsSearchOpen(false);
+    if (screen !== "products" && screen !== "table") setHeaderSearchOpen(false);
   }, [screen]);
 
   useEffect(() => {
-    if (productsSearchOpen) productsSearchRef.current?.focus();
-  }, [productsSearchOpen]);
+    if (headerSearchOpen) headerSearchRef.current?.focus();
+  }, [headerSearchOpen]);
 
   useEffect(() => {
     const timer = setTimeout(() => setTableSearchDebounced(tableSearch), 180);
@@ -751,19 +751,22 @@ export default function HomePage() {
 
   return (
     <div className={`app-shell ${ready ? "has-nav" : ""} ${ready && screen === "table" ? "is-table-screen" : ""}`}>
-      <header className={`app-header ${ready ? "is-compact" : ""} ${productsSearchOpen ? "is-searching" : ""}`}>
+      <header className={`app-header ${ready ? "is-compact" : ""} ${headerSearchOpen ? "is-searching" : ""}`}>
         <h1 className="sr-only">Julia Cosmet</h1>
         <div className="header-sheet">
-          {productsSearchOpen ? (
+          {headerSearchOpen ? (
             <label className="header-search">
               <span className="sr-only">Search products by name, brand, or code</span>
               <input
-                ref={productsSearchRef}
+                ref={headerSearchRef}
                 type="search"
-                value={catalogQuery}
-                onChange={(event) => setCatalogQuery(event.target.value)}
+                value={screen === "table" ? tableSearch : catalogQuery}
+                onChange={(event) => {
+                  if (screen === "table") setTableSearch(event.target.value);
+                  else setCatalogQuery(event.target.value);
+                }}
                 onKeyDown={(event) => {
-                  if (event.key === "Escape") setProductsSearchOpen(false);
+                  if (event.key === "Escape") setHeaderSearchOpen(false);
                 }}
                 placeholder="Search name, brand, or code"
                 autoComplete="off"
@@ -784,12 +787,12 @@ export default function HomePage() {
               tabIndex={-1}
               aria-hidden="true"
             />
-            {ready && screen === "products" && !productsSearchOpen ? (
+            {ready && (screen === "products" || screen === "table") && !headerSearchOpen ? (
               <button
                 type="button"
                 className="header-icon"
                 aria-label="Search name, brand, or code"
-                onClick={() => setProductsSearchOpen(true)}
+                onClick={() => setHeaderSearchOpen(true)}
               >
                 <Search size={16} aria-hidden="true" />
               </button>
@@ -916,18 +919,6 @@ export default function HomePage() {
                 </nav>
               )}
             </div>
-            <label className="search-label" htmlFor="table-search">Search name, brand, or code</label>
-            <label className="search-field">
-              <Search size={16} aria-hidden="true" />
-              <input
-                id="table-search"
-                type="search"
-                value={tableSearch}
-                onChange={(event) => setTableSearch(event.target.value)}
-                placeholder="Example: custard"
-                autoComplete="off"
-              />
-            </label>
             <div ref={orderTableScrollRef} className="order-table-scroll" role="region" aria-label="Order table products">
               <OrderSheetTable
                 page={pdf.pages?.find((page) => page.page_number === previewPage) || pdf.pages?.[0]}
