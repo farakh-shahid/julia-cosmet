@@ -1020,15 +1020,15 @@ export default function HomePage() {
       </header>
 
       {ready && !showUpload ? (
-        <section
-          className="source"
-          aria-label={`Source catalogue, ${pdf.pageCount} ${pdf.pageCount === 1 ? "page" : "pages"}`}
-        >
+        <section className="source" aria-label="Source catalogue">
           <div className="file-ico" aria-hidden="true">
             <FileText size={20} />
           </div>
           <div className="source-meta">
-            <div className="source-name" title={pdf.name}>{pdf.name}</div>
+            <div className="source-name">{pdf.name}</div>
+            <div className="source-sub">
+              {pdf.pageCount} {pdf.pageCount === 1 ? "page" : "pages"}
+            </div>
           </div>
           <button type="button" className="link-btn" disabled={Boolean(busy)} onClick={() => setScreen("preview")}>
             View
