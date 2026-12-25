@@ -50,8 +50,8 @@ export function formatDisplayQuantity(value) {
   return quantity < 10 ? String(quantity).padStart(2, "0") : String(quantity);
 }
 
-const HEADING_HEIGHT = 34;
-const ROW_HEIGHT = 76;
+const HEADING_HEIGHT = 44;
+const ROW_HEIGHT = 84;
 const OVERSCAN = 8;
 
 export function productMatchesQuery(product, query, heading) {
@@ -146,14 +146,15 @@ export function QuantityStepper({ value, label, onChange, onCommit, disabled, co
   );
 }
 
-const ProductRow = memo(function ProductRow({ product, heading, value, onQuantityChange, onQuantityCommit }) {
+const ProductRow = memo(function ProductRow({ product, value, onQuantityChange, onQuantityCommit }) {
   const label = product.product_code || product.product_name;
   return (
     <div className="product-row">
       <div className="product-copy">
         <p className="product-name">{product.product_name}</p>
         <p className="product-meta">
-          {[product.product_code, product.size_variant, heading].filter(Boolean).join(" · ")}
+          {product.size_variant ? <span className="meta-pill">{product.size_variant}</span> : null}
+          {product.page_number ? <span className="meta-pill">Page {product.page_number}</span> : null}
         </p>
       </div>
       <QuantityStepper
@@ -192,6 +193,7 @@ export function VirtualCatalog({ rows, values, resetKey, emptyLabel, onQuantityC
   const [viewHeight, setViewHeight] = useState(520);
   const [rowHeights, setRowHeights] = useState({});
   const [range, setRange] = useState({ start: 0, end: 24 });
+  const [collapsed, setCollapsed] = useState(() => new Set());
 
   useEffect(() => {
     const el = scrollerRef.current;
@@ -209,20 +211,37 @@ export function VirtualCatalog({ rows, values, resetKey, emptyLabel, onQuantityC
     setRange({ start: 0, end: 24 });
   }, [resetKey]);
 
+  const visibleRows = useMemo(() => {
+    if (!collapsed.size) return rows;
+    return rows.filter((row) => row.type === "heading" || !collapsed.has(row.heading));
+  }, [rows, collapsed]);
+
+  const groupStats = useMemo(() => {
+    const stats = new Map();
+    for (const row of rows) {
+      if (row.type !== "product") continue;
+      const current = stats.get(row.heading) || { total: 0, inOrder: 0 };
+      current.total += 1;
+      if (Number(values?.[row.product.id]) > 0) current.inOrder += 1;
+      stats.set(row.heading, current);
+    }
+    return stats;
+  }, [rows, values]);
+
   const offsets = useMemo(() => {
-    const next = new Array(rows.length + 1);
+    const next = new Array(visibleRows.length + 1);
     next[0] = 0;
-    for (let index = 0; index < rows.length; index += 1) {
-      const fallback = rows[index].type === "heading" ? HEADING_HEIGHT : ROW_HEIGHT;
-      next[index + 1] = next[index] + (rowHeights[rows[index].key] || fallback);
+    for (let index = 0; index < visibleRows.length; index += 1) {
+      const fallback = visibleRows[index].type === "heading" ? HEADING_HEIGHT : ROW_HEIGHT;
+      next[index + 1] = next[index] + (rowHeights[visibleRows[index].key] || fallback);
     }
     return next;
-  }, [rows, rowHeights]);
+  }, [visibleRows, rowHeights]);
   offsetsRef.current = offsets;
   viewHeightRef.current = viewHeight;
 
   function syncRange(top = scrollerRef.current?.scrollTop || 0) {
-    const next = catalogRange(top, viewHeightRef.current, offsetsRef.current, rows.length);
+    const next = catalogRange(top, viewHeightRef.current, offsetsRef.current, visibleRows.length);
     setRange((current) => (current.start === next.start && current.end === next.end ? current : next));
   }
 
@@ -246,7 +265,7 @@ export function VirtualCatalog({ rows, values, resetKey, emptyLabel, onQuantityC
   useLayoutEffect(() => {
     rememberVisibleRowHeights();
     syncRange();
-  }, [rows, viewHeight, rowHeights]);
+  }, [visibleRows, viewHeight, rowHeights]);
 
   useEffect(() => {
     const root = scrollerRef.current;
@@ -254,11 +273,11 @@ export function VirtualCatalog({ rows, values, resetKey, emptyLabel, onQuantityC
     const observer = new ResizeObserver(() => rememberVisibleRowHeights());
     root.querySelectorAll("[data-row-key]").forEach((node) => observer.observe(node));
     return () => observer.disconnect();
-  }, [rows, viewHeight, range.start, range.end]);
+  }, [visibleRows, viewHeight, range.start, range.end]);
 
-  const totalHeight = offsets[rows.length] || 0;
-  const start = Math.min(range.start, rows.length);
-  const end = Math.min(Math.max(range.end, start), rows.length);
+  const totalHeight = offsets[visibleRows.length] || 0;
+  const start = Math.min(range.start, visibleRows.length);
+  const end = Math.min(Math.max(range.end, start), visibleRows.length);
 
   if (!rows.length) {
     return (
@@ -285,31 +304,56 @@ export function VirtualCatalog({ rows, values, resetKey, emptyLabel, onQuantityC
       }}
     >
       <div className="catalog-spacer" style={{ height: totalHeight }}>
-        {rows.slice(start, end).map((row, index) => {
+        {visibleRows.slice(start, end).map((row, index) => {
           const rowIndex = start + index;
           const top = offsets[rowIndex];
+          const tone = categoryTone(row.type === "heading" ? row.label : row.heading);
           if (row.type === "heading") {
+            const stats = groupStats.get(row.label) || { total: 0, inOrder: 0 };
+            const isCollapsed = collapsed.has(row.label);
             return (
-              <div
+              <button
                 key={row.key}
+                type="button"
                 className="brand-heading"
                 data-row-key={row.key}
+                aria-expanded={!isCollapsed}
                 style={{ transform: `translateY(${top}px)` }}
+                onClick={() => {
+                  setCollapsed((current) => {
+                    const next = new Set(current);
+                    if (next.has(row.label)) next.delete(row.label);
+                    else next.add(row.label);
+                    return next;
+                  });
+                }}
               >
-                {row.label}
-              </div>
+                <span className="brand-dot" style={{ background: tone.mark }} />
+                <span className="brand-name">{row.label}</span>
+                <span className="brand-count">
+                  {stats.inOrder} of {stats.total} in order
+                </span>
+                <ChevronDown size={18} aria-hidden="true" className={isCollapsed ? "is-collapsed" : ""} />
+              </button>
             );
           }
+          const previous = visibleRows[rowIndex - 1];
+          const next = visibleRows[rowIndex + 1];
+          const first = !previous || previous.type === "heading";
+          const last = !next || next.type === "heading";
           return (
             <div
               key={row.key}
-              className="product-slot"
+              className={`product-slot${first ? " is-first" : ""}${last ? " is-last" : ""}`}
               data-row-key={row.key}
-              style={{ transform: `translateY(${top}px)` }}
+              style={{
+                transform: `translateY(${top}px)`,
+                "--brand": tone.mark,
+                "--brand-bg": tone.bg,
+              }}
             >
               <ProductRow
                 product={row.product}
-                heading={row.heading}
                 value={values[row.product.id] || ""}
                 onQuantityChange={onQuantityChange}
                 onQuantityCommit={onQuantityCommit}
@@ -857,29 +901,75 @@ export function OrderSummary({
   );
 }
 
-export function PreviewToolbar({ page, pageCount, zoom, onPrevious, onNext, onZoomIn, onZoomOut, showZoom = true }) {
+export function PageSwitcher({ page, pageCount, onPage, label = "Catalogue pages", zoom = null }) {
+  return (
+    <nav className={`page-switcher${zoom ? " has-zoom" : ""}`} aria-label={label}>
+      <div className="page-switcher-row">
+        <button
+          type="button"
+          className="pager-btn"
+          aria-label="Previous page"
+          disabled={page <= 1}
+          onClick={() => onPage(page - 1)}
+        >
+          <ChevronLeft size={20} aria-hidden="true" />
+        </button>
+        <div className="pager-mid">
+          <p className="pager-label" aria-live="polite">
+            Page {page} of {pageCount}
+          </p>
+          <div className="pager-dots">
+            {Array.from({ length: pageCount }, (_, index) => {
+              const pageNumber = index + 1;
+              return (
+                <button
+                  key={pageNumber}
+                  type="button"
+                  className="pager-dot"
+                  aria-label={`Page ${pageNumber}`}
+                  aria-current={page === pageNumber ? "true" : undefined}
+                  onClick={() => onPage(pageNumber)}
+                />
+              );
+            })}
+          </div>
+        </div>
+        <button
+          type="button"
+          className="pager-btn"
+          aria-label="Next page"
+          disabled={page >= pageCount}
+          onClick={() => onPage(page + 1)}
+        >
+          <ChevronRight size={20} aria-hidden="true" />
+        </button>
+      </div>
+      {zoom}
+    </nav>
+  );
+}
+
+export function PreviewToolbar({ page, pageCount, zoom, onPage, onZoomIn, onZoomOut, showZoom = true }) {
   return (
     <div className="preview-toolbar">
-      <button type="button" aria-label="Previous page" disabled={page <= 1} onClick={onPrevious}>
-        <ChevronLeft size={20} aria-hidden="true" />
-      </button>
-      <p>
-        Page {page} of {pageCount}
-      </p>
-      <button type="button" aria-label="Next page" disabled={page >= pageCount} onClick={onNext}>
-        <ChevronRight size={20} aria-hidden="true" />
-      </button>
-      {showZoom ? (
-        <>
-          <button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={onZoomOut}>
-            <ZoomOut size={20} aria-hidden="true" />
-          </button>
-          <p>{Math.round(zoom * 100)}%</p>
-          <button type="button" aria-label="Zoom in" disabled={zoom >= 2.5} onClick={onZoomIn}>
-            <ZoomIn size={20} aria-hidden="true" />
-          </button>
-        </>
-      ) : null}
+      <PageSwitcher
+        page={page}
+        pageCount={pageCount}
+        onPage={onPage}
+        zoom={
+          showZoom ? (
+            <div className="preview-zoom">
+              <button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={onZoomOut}>
+                <ZoomOut size={18} aria-hidden="true" />
+              </button>
+              <p>{Math.round(zoom * 100)}%</p>
+              <button type="button" aria-label="Zoom in" disabled={zoom >= 2.5} onClick={onZoomIn}>
+                <ZoomIn size={18} aria-hidden="true" />
+              </button>
+            </div>
+          ) : null
+        }
+      />
     </div>
   );
 }

@@ -2,10 +2,11 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { uploadPresigned } from "@vercel/blob/client";
-import { ArrowLeftRight, ChevronLeft, ChevronRight, File, FileText, Search, X } from "lucide-react";
+import { ArrowLeftRight, File, FileText, Search, X } from "lucide-react";
 import {
   BottomNav,
   OrderSummary,
+  PageSwitcher,
   PreviewToolbar,
   QuantityStepper,
   ScanCapture,
@@ -1115,27 +1116,11 @@ export default function HomePage() {
                   {tableProducts.length} matching product{tableProducts.length === 1 ? "" : "s"}
                 </p>
               ) : (
-                <nav className="table-page-nav" aria-label="PDF pages">
-                  <button
-                    type="button"
-                    aria-label="Previous page"
-                    disabled={previewPage <= 1}
-                    onClick={() => setPreviewPage((page) => Math.max(1, page - 1))}
-                  >
-                    <ChevronLeft size={18} aria-hidden="true" />
-                  </button>
-                  <p>
-                    Page {previewPage} of {pdf.pageCount}
-                  </p>
-                  <button
-                    type="button"
-                    aria-label="Next page"
-                    disabled={previewPage >= pdf.pageCount}
-                    onClick={() => setPreviewPage((page) => Math.min(pdf.pageCount, page + 1))}
-                  >
-                    <ChevronRight size={18} aria-hidden="true" />
-                  </button>
-                </nav>
+                <PageSwitcher
+                  page={previewPage}
+                  pageCount={pdf.pageCount}
+                  onPage={(page) => setPreviewPage(Math.min(pdf.pageCount, Math.max(1, page)))}
+                />
               )}
             </div>
             <div ref={orderTableScrollRef} className="order-table-scroll" role="region" aria-label="Order table products">
@@ -1208,13 +1193,8 @@ export default function HomePage() {
                 page={previewPage}
                 pageCount={pdf.pageCount}
                 zoom={previewZoom}
-                onPrevious={() => {
-                  setPreviewPage((page) => Math.max(1, page - 1));
-                  setPlacing(false);
-                  setMoveOpen(false);
-                }}
-                onNext={() => {
-                  setPreviewPage((page) => Math.min(pdf.pageCount, page + 1));
+                onPage={(page) => {
+                  setPreviewPage(Math.min(pdf.pageCount, Math.max(1, page)));
                   setPlacing(false);
                   setMoveOpen(false);
                 }}
@@ -1379,8 +1359,7 @@ export default function HomePage() {
                 page={pdfReviewPage}
                 pageCount={pdf.pageCount}
                 zoom={pdfReviewZoom}
-                onPrevious={() => setPdfReviewPage((page) => Math.max(1, page - 1))}
-                onNext={() => setPdfReviewPage((page) => Math.min(pdf.pageCount, page + 1))}
+                onPage={(page) => setPdfReviewPage(Math.min(pdf.pageCount, Math.max(1, page)))}
                 onZoomIn={() => setPdfReviewZoom((zoom) => Math.min(2.5, Number((zoom + 0.25).toFixed(2))))}
                 onZoomOut={() => setPdfReviewZoom((zoom) => Math.max(1, Number((zoom - 0.25).toFixed(2))))}
               />
@@ -1569,7 +1548,19 @@ function OrderSheetTable({ page, products, headingById, values, onChange, onComm
                         const value = values[product.id] || "";
                         return (
                           <Fragment key={product.id}>
-                            {heading ? <li className="sheet-table-brand">{heading}</li> : null}
+                            {heading ? (
+                              <li
+                                className="sheet-table-brand"
+                                style={{
+                                  "--brand": categoryTone(heading).mark,
+                                  "--brand-bg": categoryTone(heading).bg,
+                                  color: categoryTone(heading).ink,
+                                }}
+                              >
+                                <span className="sheet-table-brand-dot" style={{ background: categoryTone(heading).mark }} />
+                                {heading}
+                              </li>
+                            ) : null}
                             <li className="sheet-table-row">
                               <div className="sheet-table-copy">
                                 <p className="sheet-table-name">{product.product_name}</p>
