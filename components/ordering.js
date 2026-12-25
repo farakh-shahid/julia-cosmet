@@ -506,6 +506,8 @@ export function OrderSummary({
   onRemove,
   onReviewPdf,
   onDownload,
+  onGoTable,
+  onGoScan,
   busy,
 }) {
   const totalQuantity = order.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
@@ -573,7 +575,11 @@ export function OrderSummary({
           ))}
         </ul>
       ) : (
-        <p className="empty-copy">No products in this order yet. Add quantities from Products or Scan.</p>
+        <div className="empty-order">
+          <p className="empty-copy">No products in this order yet</p>
+          <button type="button" className="primary-button" onClick={onGoTable}>Go to Table</button>
+          <button type="button" className="secondary-button" onClick={onGoScan}>Scan</button>
+        </div>
       )}
 
       {order.length ? (

@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { uploadPresigned } from "@vercel/blob/client";
-import { ChevronLeft, ChevronRight, FileCheck, ScanLine, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import {
   BottomNav,
   OrderSummary,
@@ -52,6 +52,8 @@ export default function HomePage() {
   const [editQty, setEditQty] = useState("");
   const [reviewOpen, setReviewOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(true);
+  const [productsSearchOpen, setProductsSearchOpen] = useState(false);
+  const [phoneLayout, setPhoneLayout] = useState(false);
   const [restoring, setRestoring] = useState(true);
   const pollRef = useRef(null);
   const photoInputRef = useRef(null);
@@ -61,6 +63,7 @@ export default function HomePage() {
   const sheetPending = useRef({});
   const pdfInputRef = useRef(null);
   const orderTableScrollRef = useRef(null);
+  const productsSearchRef = useRef(null);
   pdfIdRef.current = pdf?.id || null;
 
   const ready = pdf?.status === "ready";
@@ -243,6 +246,22 @@ export default function HomePage() {
   }, [scanQuery]);
 
   useEffect(() => {
+    const media = window.matchMedia("(max-width: 719px)");
+    const update = () => setPhoneLayout(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    if (screen !== "products") setProductsSearchOpen(false);
+  }, [screen]);
+
+  useEffect(() => {
+    if (productsSearchOpen) productsSearchRef.current?.focus();
+  }, [productsSearchOpen]);
+
+  useEffect(() => {
     const timer = setTimeout(() => setTableSearchDebounced(tableSearch), 180);
     return () => clearTimeout(timer);
   }, [tableSearch]);
@@ -398,6 +417,7 @@ export default function HomePage() {
 
   async function deletePdf() {
     if (!pdf?.id) return;
+    if (!window.confirm("Remove this PDF and clear the current order?")) return;
     setError("");
     setBusy("Deleting the current PDF…");
     try {
@@ -727,17 +747,33 @@ export default function HomePage() {
     return Math.round(((pdf.progressPage || 0) / pdf.pageCount) * 100);
   }, [pdf]);
 
-  const showUpload = !restoring && (!ready || uploadOpen);
+  const showUpload = !restoring && !processing && (!ready || uploadOpen);
 
   return (
     <div className={`app-shell ${ready ? "has-nav" : ""} ${ready && screen === "table" ? "is-table-screen" : ""}`}>
-      <header className={`app-header ${ready && screen === "table" ? "is-compact" : ""}`}>
+      <header className={`app-header ${ready ? "is-compact" : ""} ${productsSearchOpen ? "is-searching" : ""}`}>
         <h1 className="sr-only">Julia Cosmet</h1>
         <div className="header-sheet">
-          <div className="sheet-copy">
-            <FileCheck size={18} aria-hidden="true" />
-            <p className="pdf-name">{pdf ? pdf.name : "Upload an order sheet"}</p>
-          </div>
+          {productsSearchOpen ? (
+            <label className="header-search">
+              <span className="sr-only">Search products by name, brand, or code</span>
+              <input
+                ref={productsSearchRef}
+                type="search"
+                value={catalogQuery}
+                onChange={(event) => setCatalogQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") setProductsSearchOpen(false);
+                }}
+                placeholder="Search name, brand, or code"
+                autoComplete="off"
+              />
+            </label>
+          ) : (
+            <div className="sheet-copy">
+              <p className="pdf-name">{pdf ? pdf.name : "Upload an order sheet"}</p>
+            </div>
+          )}
           <div className="header-actions">
             <input
               ref={pdfInputRef}
@@ -748,12 +784,22 @@ export default function HomePage() {
               tabIndex={-1}
               aria-hidden="true"
             />
-            {pdf ? (
+            {ready && screen === "products" && !productsSearchOpen ? (
+              <button
+                type="button"
+                className="header-icon"
+                aria-label="Search name, brand, or code"
+                onClick={() => setProductsSearchOpen(true)}
+              >
+                <Search size={16} aria-hidden="true" />
+              </button>
+            ) : null}
+            {ready ? (
               <>
                 <button
                   type="button"
                   className="header-change header-view-pdf"
-                  disabled={!ready || Boolean(busy) || processing}
+                  disabled={Boolean(busy)}
                   onClick={() => setScreen("preview")}
                 >
                   View PDF
@@ -761,7 +807,7 @@ export default function HomePage() {
                 <button
                   type="button"
                   className="header-change"
-                  disabled={Boolean(busy) || processing}
+                  disabled={Boolean(busy)}
                   onClick={() => {
                     setUploadOpen(true);
                     pdfInputRef.current?.click();
@@ -798,12 +844,10 @@ export default function HomePage() {
                 ? "Choose a new supplier PDF, or remove the current file."
                 : "Upload the weekly supplier PDF to start ordering."}
             </p>
-            <input
-              type="file"
-              accept="application/pdf,.pdf"
-              onChange={onUploadPdf}
-              className="file-input"
-            />
+            <button type="button" className="primary-button choose-pdf" onClick={() => pdfInputRef.current?.click()}>
+              Choose PDF
+            </button>
+            <p className="helper-copy">PDF from the supplier, one file.</p>
             {pdf ? (
               <div className="header-actions" style={{ marginTop: "0.7rem" }}>
                 <button type="button" className="ghost-button" onClick={() => ready && setUploadOpen(false)}>
@@ -819,26 +863,9 @@ export default function HomePage() {
 
         {ready && screen === "products" ? (
           <>
-            <div className="products-toolbar">
-              <button type="button" className="scan-cta" onClick={() => setScreen("scan")}>
-                <ScanLine size={18} aria-hidden="true" />
-                Scan Product
-              </button>
-              <label className="search-field">
-                <Search size={18} aria-hidden="true" />
-                <span className="sr-only">Search products by name, brand, or code</span>
-                <input
-                  type="search"
-                  value={catalogQuery}
-                  onChange={(event) => setCatalogQuery(event.target.value)}
-                  placeholder="Search name, brand, or code"
-                  autoComplete="off"
-                />
-              </label>
-            </div>
             {catalogQueryDebounced.trim() ? (
               <p className="helper-copy">
-                {catalogView.matchCount} matching product{catalogView.matchCount === 1 ? "" : "s"} in the full catalogue
+                {catalogView.matchCount} matching product{catalogView.matchCount === 1 ? "" : "s"}
               </p>
             ) : null}
             {!catalog.length ? (
@@ -848,7 +875,7 @@ export default function HomePage() {
                 rows={catalogView.rows}
                 values={sheetQty}
                 resetKey={catalogQueryDebounced}
-                emptyLabel="No products match that search."
+                emptyLabel="No products match"
                 onQuantityChange={changeSheetQuantity}
                 onQuantityCommit={(productId) => {
                   if (productId in sheetPending.current) persistSheetQuantity(productId);
@@ -889,14 +916,15 @@ export default function HomePage() {
                 </nav>
               )}
             </div>
+            <label className="search-label" htmlFor="table-search">Search name, brand, or code</label>
             <label className="search-field">
               <Search size={16} aria-hidden="true" />
-              <span className="sr-only">Search the order table</span>
               <input
+                id="table-search"
                 type="search"
                 value={tableSearch}
                 onChange={(event) => setTableSearch(event.target.value)}
-                placeholder="Search name, brand, or code"
+                placeholder="Example: custard"
                 autoComplete="off"
               />
             </label>
@@ -906,6 +934,7 @@ export default function HomePage() {
                 products={tableProducts}
                 headingById={headingById}
                 showPage={Boolean(tableSearchDebounced.trim())}
+                singleColumn={phoneLayout}
                 values={sheetQty}
                 onChange={changeSheetQuantity}
                 onCommit={(productId) => {
@@ -971,6 +1000,8 @@ export default function HomePage() {
             onRemove={removeOrderLine}
             onReviewPdf={reviewPdf}
             onDownload={openDownloadReview}
+            onGoTable={() => setScreen("table")}
+            onGoScan={() => setScreen("scan")}
           />
         ) : null}
 
@@ -1113,16 +1144,18 @@ function tableColumns(products, pageWidth) {
   ];
 }
 
-function OrderSheetTable({ page, products, headingById, values, onChange, onCommit, showPage }) {
+function OrderSheetTable({ page, products, headingById, values, onChange, onCommit, showPage, singleColumn }) {
   if (!products.length) {
-    return <p className="empty-copy">{showPage ? "No matching products." : "No products were read on this page."}</p>;
+    return <p className="empty-copy">{showPage ? "No products match" : "No products were read on this page."}</p>;
   }
   const pageNumbers = [...new Set(products.map((product) => product.page_number))].sort((a, b) => a - b);
   return (
     <div className="sheet-table">
       {pageNumbers.map((pageNumber) => {
         const pageProducts = products.filter((product) => product.page_number === pageNumber);
-        const columns = tableColumns(pageProducts, page?.render_width);
+        const columns = singleColumn
+          ? [{ x: 0, products: tableColumns(pageProducts, page?.render_width).flatMap((column) => column.products) }]
+          : tableColumns(pageProducts, page?.render_width);
         return (
           <div key={pageNumber} className="sheet-table-page">
             {showPage ? <h3>Page {pageNumber}</h3> : null}
@@ -1147,14 +1180,13 @@ function OrderSheetTable({ page, products, headingById, values, onChange, onComm
                               <div className="sheet-table-copy">
                                 <p className="sheet-table-name">{product.product_name}</p>
                                 <p className="sheet-table-meta">
-                                  {[product.product_code, product.size_variant, showPage ? `Page ${product.page_number}` : ""]
+                                  {[product.product_code, product.size_variant, brand, showPage ? `Page ${product.page_number}` : ""]
                                     .filter(Boolean)
                                     .join(" · ")}
                                 </p>
                               </div>
                               <QuantityStepper
                                 compact
-                                editable={false}
                                 value={value}
                                 label={product.product_code || product.product_name}
                                 onChange={(next, invalid) => onChange(product.id, next, invalid)}
