@@ -14,7 +14,6 @@ import {
   ImagePlus,
   LoaderCircle,
   Mail,
-  Minus,
   Package,
   Plus,
   ScanLine,
@@ -90,7 +89,7 @@ export function buildCatalogRows(products, headingById, query) {
   return { rows, matchCount };
 }
 
-export function QuantityStepper({ value, label, onChange, onCommit, disabled, compact = false, editable = true, plainMinus = false }) {
+export function QuantityStepper({ value, label, onChange, onCommit, disabled, compact = false, editable = true }) {
   const [focused, setFocused] = useState(false);
   const shown = !editable || !focused ? formatDisplayQuantity(value) : value || "";
   const current = Number(value) || 0;
@@ -106,12 +105,12 @@ export function QuantityStepper({ value, label, onChange, onCommit, disabled, co
     <div className={`qty-stepper${compact ? " is-compact" : ""}`}>
       <button
         type="button"
-        className={plainMinus ? "is-minus" : "is-trash"}
+        className="is-trash"
         aria-label={removes ? `Remove ${label}` : `Reduce quantity for ${label}`}
         disabled={disabled || current <= 0}
         onClick={() => apply(removes ? "" : String(current - 1))}
       >
-        {plainMinus ? <Minus size={compact ? 16 : 18} aria-hidden="true" /> : <Trash2 size={compact ? 16 : 18} aria-hidden="true" />}
+        <Trash2 size={compact ? 16 : 18} aria-hidden="true" />
       </button>
       {editable ? (
         <input
@@ -164,20 +163,6 @@ function productIsBonus(product) {
 const ProductRow = memo(function ProductRow({ product, value, onQuantityChange, onQuantityCommit }) {
   const label = product.product_code || product.product_name;
   const inOrder = Number(value) > 0;
-  const [wide, setWide] = useState(false);
-
-  useEffect(() => {
-    const media = window.matchMedia("(min-width: 768px)");
-    const update = () => setWide(media.matches);
-    update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
-
-  function addProduct() {
-    onQuantityChange(product.id, "1", false);
-    onQuantityCommit(product.id);
-  }
 
   return (
     <div className={`product-row${inOrder ? " is-in-order" : ""}`}>
@@ -198,21 +183,13 @@ const ProductRow = memo(function ProductRow({ product, value, onQuantityChange, 
           {product.page_number ? <span className="meta-pill">Page {product.page_number}</span> : null}
         </p>
       </div>
-      {wide && !inOrder ? (
-        <button type="button" className="product-add" aria-label={`Add ${label}`} onClick={addProduct}>
-          <Plus size={16} aria-hidden="true" />
-          Add
-        </button>
-      ) : (
-        <QuantityStepper
-          compact
-          plainMinus={wide}
-          value={value || ""}
-          label={label}
-          onChange={(next, invalid) => onQuantityChange(product.id, next, invalid)}
-          onCommit={() => onQuantityCommit(product.id)}
-        />
-      )}
+      <QuantityStepper
+        compact
+        value={value || ""}
+        label={label}
+        onChange={(next, invalid) => onQuantityChange(product.id, next, invalid)}
+        onCommit={() => onQuantityCommit(product.id)}
+      />
     </div>
   );
 });
