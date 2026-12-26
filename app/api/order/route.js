@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getProduct, listOrderItems, clearOrderItem, saveOrderItem } from "@/lib/store";
 import { parseQuantity } from "@/lib/quantity";
+import { syncOrderHistory } from "@/lib/history-sync";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -65,6 +66,7 @@ export async function POST(request) {
     } catch (error) {
       return NextResponse.json({ error: error.message || "Could not save quantities." }, { status: 500 });
     }
+    await syncOrderHistory(pdfId);
     return NextResponse.json({ ok: true, saved });
   }
 
@@ -76,6 +78,7 @@ export async function POST(request) {
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
   const result = await saveQuantity(pdfId, productId, quantity);
   if (result.error) return NextResponse.json({ error: result.error }, { status: result.status || 400 });
+  await syncOrderHistory(pdfId);
   return NextResponse.json({
     ok: true,
     quantity: result.quantity,

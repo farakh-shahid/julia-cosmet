@@ -18,6 +18,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
+  History,
   ScanLine,
   Search,
   Share2,
@@ -26,6 +27,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
+import { groupHistoryItems, historyDateLabel } from "../lib/order-history";
 
 export const quantityFieldProps = {
   type: "text",
@@ -457,7 +459,8 @@ const NAV_ITEMS = [
   { id: "table", label: "Table", railLabel: "Table", icon: Table },
   { id: "scan", label: "Scan", railLabel: "Scan", icon: ScanLine },
   { id: "order", label: "My Order", railLabel: "My order", icon: ClipboardList },
-  { id: "preview", label: "PDF Preview", railLabel: "PDF preview", icon: FileText },
+  { id: "preview", label: "PDF Preview", phoneLabel: "PDF", railLabel: "PDF preview", icon: FileText },
+  { id: "history", label: "History", railLabel: "History", icon: History },
 ];
 
 export function BottomNav({ screen, orderCount, onChange }) {
@@ -493,7 +496,7 @@ export function BottomNav({ screen, orderCount, onChange }) {
                 <Icon size={20} aria-hidden="true" />
                 {item.id === "order" && orderCount ? <span className={`nav-badge${badgeBounce ? " is-bounce" : ""}`}>{orderCount > 99 ? "99+" : orderCount}</span> : null}
               </span>
-              <span>{item.label}</span>
+              <span>{item.phoneLabel || item.label}</span>
             </button>
           );
         })}
@@ -545,9 +548,9 @@ export function SideNav({
             <button
               key={item.id}
               type="button"
-              aria-current={current && !locked ? "page" : undefined}
+              aria-current={current && (!locked || item.id === "history") ? "page" : undefined}
               aria-label={item.railLabel}
-              disabled={locked}
+              disabled={locked && item.id !== "history"}
               onClick={() => onChange(item.id)}
             >
               <span className="nav-icon">
@@ -1345,5 +1348,93 @@ export function PreviewToolbar({ page, pageCount, zoom, onPage, onZoomIn, onZoom
         }
       />
     </div>
+  );
+}
+
+export function HistoryScreen({ orders, week, date, loading, error, onWeek, onDate }) {
+  const timeZone = typeof Intl === "undefined" ? "UTC" : Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return (
+    <section className="history-screen">
+      <div className="history-filters">
+        <div className="history-weeks" role="group" aria-label="Week">
+          {[
+            ["all", "All"],
+            ["this", "This week"],
+            ["last", "Last week"],
+            ["older", "2 weeks ago"],
+          ].map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              className={`history-chip${week === id && !date ? " is-selected" : ""}`}
+              aria-pressed={week === id && !date}
+              onClick={() => onWeek(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <label className="history-date" htmlFor="history-date">
+          Date
+          <input id="history-date" type="date" value={date} onChange={(event) => onDate(event.target.value)} />
+        </label>
+      </div>
+
+      {loading ? <p className="empty-copy" role="status">Loading order history…</p> : null}
+      {error ? <div className="banner banner-error" role="alert">{error}</div> : null}
+      {!loading && !error && !orders.length ? (
+        <p className="empty-copy">No orders in this week or date. Choose another week or date.</p>
+      ) : null}
+
+      <div className="history-list">
+        {orders.map((order) => {
+          const groups = groupHistoryItems(order.items);
+          return (
+            <article key={order.pdfId} className="history-sheet">
+              <header className="history-sheet-head">
+                <span className="history-pdf" aria-hidden="true">PDF</span>
+                <div>
+                  <strong>{order.pdfName}</strong>
+                  <span>
+                    {historyDateLabel(order.orderedAt, timeZone)} · {order.productCount}{" "}
+                    {order.productCount === 1 ? "product" : "products"} ordered
+                  </span>
+                </div>
+              </header>
+              {groups.map((group) => {
+                const tone = categoryTone(group.brand);
+                return (
+                  <section key={group.brand} className="history-group" aria-label={group.brand}>
+                    <div className="history-brand">
+                      <span className="brand-mark" style={{ background: tone.mark }} />
+                      <p>{group.brand}</p>
+                      <span>
+                        {group.items.length} {group.items.length === 1 ? "product" : "products"}
+                      </span>
+                    </div>
+                    <ul className="history-rows" style={{ "--brand": tone.mark }}>
+                      {group.items.map((item) => (
+                        <li key={item.productId} className="history-row">
+                          <div>
+                            <p className="product-name">{item.productName}</p>
+                            <p className="product-meta">
+                              <span className="category-chip" style={{ background: tone.bg, color: tone.ink }}>
+                                {group.brand}
+                              </span>
+                              {item.size ? <span className="tag">{item.size}</span> : null}
+                            </p>
+                          </div>
+                          <span className="history-qty">{item.quantity}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                );
+              })}
+            </article>
+          );
+        })}
+      </div>
+    </section>
   );
 }

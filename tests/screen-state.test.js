@@ -25,3 +25,9 @@ test("falls back to the table tab when the saved tab is missing or unknown", () 
   assert.equal(readSavedScreen(memoryStorage()), "table");
   assert.equal(readSavedScreen(memoryStorage({ [SCREEN_KEY]: "unknown" })), "table");
 });
+
+test("reopens the history tab when that was the last selected tab", () => {
+  const storage = memoryStorage();
+  saveScreen(storage, "history");
+  assert.equal(readSavedScreen(storage), "history");
+});

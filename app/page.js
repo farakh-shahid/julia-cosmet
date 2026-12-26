@@ -6,6 +6,7 @@ import { ArrowLeftRight, Download, File as FileIcon, FileText, Search, Upload, X
 import {
   BottomNav,
   OrderRail,
+  HistoryScreen,
   OrderSummary,
   SideNav,
   PageSwitcher,
@@ -24,6 +25,8 @@ import { filenameFromContentDisposition, orderPdfDownloadFilename } from "../lib
 import { readSavedScreen, saveScreen } from "../lib/screen-state";
 import { MAX_PDF_LABEL, pdfLimitError } from "../lib/pdf-limit";
 import { forgetRecentSheet, readRecentSheets, recentSheetAge, rememberRecentSheet } from "../lib/recent-sheets";
+import { filterHistory, readHistoryIds, rememberHistoryId } from "../lib/order-history";
+import { productHeadings, sheetColumns } from "../lib/product-headings";
 import { WelcomeUsama } from "../components/welcome";
 
 async function hostedMode() {
@@ -78,6 +81,11 @@ export default function HomePage() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [restoring, setRestoring] = useState(true);
   const [recentSheets, setRecentSheets] = useState([]);
+  const [historyOrders, setHistoryOrders] = useState([]);
+  const [historyWeek, setHistoryWeek] = useState("all");
+  const [historyDate, setHistoryDate] = useState("");
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
   const [dropActive, setDropActive] = useState(false);
   const pollRef = useRef(null);
   const photoInputRef = useRef(null);
@@ -164,12 +172,37 @@ export default function HomePage() {
     const data = await res.json();
     if (res.ok) {
       const items = data.items || [];
+      if (items.length) rememberHistoryId(window.localStorage, id);
       setOrder(items);
       if (!sheetDirty) {
         const next = {};
         for (const item of items) next[item.id] = item.formatted_quantity;
         setSheetQty(next);
       }
+    }
+  }
+
+  async function loadHistory() {
+    setHistoryLoading(true);
+    setHistoryError("");
+    try {
+      const ids = [];
+      const add = (id) => {
+        if (id && !ids.includes(id)) ids.push(id);
+      };
+      add(window.localStorage.getItem("julia-cosmet-pdf-id"));
+      for (const id of readHistoryIds(window.localStorage)) add(id);
+      for (const sheet of readRecentSheets(window.localStorage)) add(sheet.id);
+      const res = await fetch(`/api/history?ids=${encodeURIComponent(ids.join(","))}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not load order history.");
+      const orders = data.orders || [];
+      for (const order of orders) rememberHistoryId(window.localStorage, order.pdfId);
+      setHistoryOrders(orders);
+    } catch (err) {
+      setHistoryError(err.message || "Could not load order history.");
+    } finally {
+      setHistoryLoading(false);
     }
   }
 
@@ -261,7 +294,7 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
-    if (!ready || restoring) return undefined;
+    if (restoring || (!ready && screen !== "history")) return undefined;
     saveScreen(window.localStorage, screen);
     return undefined;
   }, [ready, restoring, screen]);
@@ -334,6 +367,12 @@ export default function HomePage() {
   useEffect(() => {
     if (screen !== "products" && screen !== "table") setHeaderSearchOpen(false);
   }, [screen]);
+
+  useEffect(() => {
+    if (screen !== "history" || restoring) return undefined;
+    loadHistory();
+    return undefined;
+  }, [screen, restoring]);
 
   useEffect(() => {
     if (headerSearchOpen) headerSearchRef.current?.focus();
@@ -1046,10 +1085,14 @@ export default function HomePage() {
     return Math.round(((pdf.progressPage || 0) / pdf.pageCount) * 100);
   }, [pdf]);
 
-  const showUpload = !restoring && !processing && (!ready || uploadOpen);
+  const showUpload = !restoring && !processing && (!ready || uploadOpen) && screen !== "history";
+  const visibleHistory = useMemo(
+    () => filterHistory(historyOrders, { week: historyWeek, date: historyDate, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+    [historyOrders, historyWeek, historyDate]
+  );
 
   return (
-    <div className={`app-shell ${ready ? "has-nav" : ""} ${ready && screen === "table" ? "is-table-screen" : ""} ${ready && screen === "order" && order.length ? "is-order-screen" : ""} ${layout !== "phone" ? `is-${layout}` : ""} ${layout !== "phone" ? "has-sidebar" : ""} ${ready && layout === "desktop" ? "has-rail" : ""} ${showUpload && !pdf ? "is-empty-sheet" : ""}`}>
+    <div className={`app-shell ${ready || screen === "history" ? "has-nav" : ""} ${ready && screen === "table" ? "is-table-screen" : ""} ${ready && screen === "order" && order.length ? "is-order-screen" : ""} ${layout !== "phone" ? `is-${layout}` : ""} ${layout !== "phone" ? "has-sidebar" : ""} ${ready && layout === "desktop" && screen !== "history" ? "has-rail" : ""} ${showUpload && !pdf ? "is-empty-sheet" : ""}`}>
       <WelcomeUsama />
       <input
         ref={pdfInputRef}
@@ -1106,7 +1149,7 @@ export default function HomePage() {
           ) : (
             <div className="sheet-copy">
               <p className="eyebrow">{layout === "phone" ? "Order sheet" : !pdf ? "No order sheet yet" : pdf.name}</p>
-              <h1 className="title">{layout === "phone" ? "Julia Cosmet" : !pdf ? "Upload order sheet" : ({ products: "Products", table: "Catalogue table", scan: "Scan", order: "My order", preview: "PDF preview" }[screen] || "Julia Cosmet")}</h1>
+              <h1 className="title">{layout === "phone" ? "Julia Cosmet" : screen === "history" ? "History" : !pdf ? "Upload order sheet" : ({ products: "Products", table: "Catalogue table", scan: "Scan", order: "My order", preview: "PDF preview", history: "History" }[screen] || "Julia Cosmet")}</h1>
             </div>
           )}
           <div className="header-actions">
@@ -1212,6 +1255,9 @@ export default function HomePage() {
                 Choose PDF
               </button>
               <p className="upload-drop-copy">or drag and drop the file here</p>
+              <button type="button" className="ghost-button upload-history" onClick={() => setScreen("history")}>
+                View history
+              </button>
               <div className="upload-chips">
                 <span>PDF only</span>
                 <span>One file</span>
@@ -1405,6 +1451,21 @@ export default function HomePage() {
           />
         ) : null}
 
+        {screen === "history" ? (
+          <HistoryScreen
+            orders={visibleHistory}
+            week={historyWeek}
+            date={historyDate}
+            loading={historyLoading}
+            error={historyError}
+            onWeek={(next) => {
+              setHistoryDate("");
+              setHistoryWeek(next);
+            }}
+            onDate={(next) => setHistoryDate(next)}
+          />
+        ) : null}
+
         {ready && screen === "preview" ? (
           <section className="preview-screen">
             <div className="preview-controls">
@@ -1458,7 +1519,7 @@ export default function HomePage() {
       </main>
       </div>
 
-      {ready && layout === "desktop" ? (
+      {ready && layout === "desktop" && screen !== "history" ? (
         <OrderRail
           screen={screen}
           pdf={pdf}
@@ -1477,7 +1538,7 @@ export default function HomePage() {
         />
       ) : null}
 
-      {ready ? <BottomNav screen={screen} orderCount={order.length} onChange={setScreen} /> : null}
+      {ready || screen === "history" ? <BottomNav screen={screen} orderCount={order.length} onChange={setScreen} /> : null}
 
       {catalogueOpen && pdf ? (
         <div
@@ -1673,42 +1734,6 @@ export default function HomePage() {
       ) : null}
     </div>
   );
-}
-
-function productHeadings(products, pageWidth) {
-  const headingById = new Map();
-  const pageNumbers = [...new Set(products.map((product) => product.page_number))].sort((a, b) => a - b);
-  let carry = "";
-  for (const pageNumber of pageNumbers) {
-    const columns = sheetColumns(
-      products.filter((product) => product.page_number === pageNumber),
-      pageWidth
-    );
-    for (const column of columns) {
-      for (const product of column.products) {
-        const brand = String(product.brand || "").trim();
-        if (brand) carry = brand;
-        headingById.set(product.id, brand || carry);
-      }
-    }
-  }
-  return headingById;
-}
-
-function sheetColumns(products, pageWidth) {
-  const threshold = Math.max(80, (pageWidth || 1000) * 0.08);
-  const columns = [];
-  const sorted = [...products].sort((a, b) => (a.qty_x ?? a.text_x ?? 0) - (b.qty_x ?? b.text_x ?? 0) || (a.qty_y ?? a.text_y ?? 0) - (b.qty_y ?? b.text_y ?? 0));
-  for (const product of sorted) {
-    const x = product.qty_x ?? product.text_x ?? 0;
-    const column = columns.find((item) => Math.abs(item.x - x) <= threshold);
-    if (column) column.products.push(product);
-    else columns.push({ x, products: [product] });
-  }
-  for (const column of columns) {
-    column.products.sort((a, b) => (a.qty_y ?? a.text_y ?? 0) - (b.qty_y ?? b.text_y ?? 0) || String(a.product_name).localeCompare(String(b.product_name)));
-  }
-  return columns;
 }
 
 function tableColumns(products, pageWidth) {
