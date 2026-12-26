@@ -3689,11 +3689,16 @@ h3 {
   font-size: 12px;
 }
 
+.history-group + .history-group {
+  margin-top: 4px;
+}
+
 .history-brand {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 12px 16px 6px;
+  padding: 14px 16px 10px;
+  background: var(--panel);
 }
 
 .history-brand p,
@@ -3717,15 +3722,16 @@ h3 {
 .history-rows {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 0 0 12px;
+  background: var(--panel);
 }
 
 .history-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 12px;
+  gap: 14px;
   align-items: center;
-  padding: 12px 16px;
+  padding: 14px 16px 16px;
   border-top: 1px solid var(--line);
   border-left: 4px solid var(--brand, var(--accent));
 }
@@ -3734,15 +3740,35 @@ h3 {
   margin: 0;
 }
 
+.history-row .product-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
 .history-qty {
-  min-width: 42px;
-  min-height: 36px;
+  min-width: 44px;
+  min-height: 38px;
   display: grid;
   place-items: center;
+  margin: 2px 0;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--soft);
   font-weight: 700;
+}
+
+@media (max-width: 767px) {
+  .history-date,
+  .history-date input {
+    width: 100%;
+  }
+
+  .history-filters {
+    align-items: stretch;
+  }
 }
 
 @media (min-width: 768px) {
