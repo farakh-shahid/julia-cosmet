@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
-import { getPdf, listExportItems } from "@/lib/store";
+import { getPdf, listExportItems, listOrderItems } from "@/lib/store";
 import { exportWorkPath } from "@/lib/files";
 import { prepareExportPdf } from "@/lib/export-pdf";
 import { renderPdfPage, stampQuantitiesOnImage } from "@/lib/pdf-render";
@@ -38,8 +38,27 @@ export async function GET(_request, { params }) {
     });
   } catch (error) {
     console.error("[review-page]", error);
+    let debug = null;
+    try {
+      const [exportItems, orderItems] = await Promise.all([
+        listExportItems(params.id),
+        listOrderItems(params.id),
+      ]);
+      debug = {
+        idType: typeof params.id,
+        id: params.id,
+        pdfId: pdf.id,
+        exportCount: Array.isArray(exportItems) ? exportItems.length : null,
+        orderCount: Array.isArray(orderItems) ? orderItems.length : null,
+        exportIsArray: Array.isArray(exportItems),
+        postgres: Boolean(process.env.DATABASE_URL && process.env.DATABASE_URL.trim()),
+        exportExists: fs.existsSync(exportWorkPath(params.id)),
+      };
+    } catch (debugError) {
+      debug = { debugError: debugError.message || "debug failed" };
+    }
     return NextResponse.json(
-      { error: error.message || "Could not open the review PDF." },
+      { error: error.message || "Could not open the review PDF.", debug },
       { status: error.status || 500 }
     );
   }
