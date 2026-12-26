@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { uploadPresigned } from "@vercel/blob/client";
-import { ArrowLeftRight, Download, File as FileIcon, FileText, Menu, Search, X } from "lucide-react";
+import { ArrowLeftRight, Download, File as FileIcon, FileText, Search, X } from "lucide-react";
 import {
   BottomNav,
   OrderRail,
@@ -1004,7 +1004,7 @@ export default function HomePage() {
   const showUpload = !restoring && !processing && (!ready || uploadOpen);
 
   return (
-    <div className={`app-shell ${ready ? "has-nav" : ""} ${ready && screen === "table" ? "is-table-screen" : ""} ${ready && screen === "order" && order.length ? "is-order-screen" : ""} ${layout !== "phone" ? `is-${layout}` : ""} ${sidebarCollapsed && layout !== "phone" ? "is-sidebar-collapsed" : ""} ${ready && layout === "desktop" ? "has-rail" : ""}`}>
+    <div className={`app-shell ${ready ? "has-nav" : ""} ${ready && screen === "table" ? "is-table-screen" : ""} ${ready && screen === "order" && order.length ? "is-order-screen" : ""} ${layout !== "phone" ? `is-${layout}` : ""} ${ready && layout === "desktop" ? "has-rail" : ""}`}>
       <WelcomeUsama />
       {ready && layout !== "phone" ? (
         <SideNav
@@ -1063,19 +1063,6 @@ export default function HomePage() {
               tabIndex={-1}
               aria-hidden="true"
             />
-            {layout !== "phone" && sidebarCollapsed ? (
-              <button
-                type="button"
-                className="header-icon"
-                aria-label="Show menu"
-                onClick={() => {
-                  setSidebarCollapsed(false);
-                  window.localStorage.setItem("julia-cosmet-sidebar", "open");
-                }}
-              >
-                <Menu size={18} aria-hidden="true" />
-              </button>
-            ) : null}
             {ready && (screen === "products" || screen === "table") && !headerSearchOpen ? (
               <button
                 type="button"
@@ -1362,19 +1349,6 @@ export default function HomePage() {
           onWhatsApp={() => openShare("whatsapp")}
           onOpenPreview={() => setScreen("preview")}
         />
-      ) : null}
-
-      {ready && layout !== "phone" && sidebarCollapsed ? (
-        <button
-          type="button"
-          className="sidebar-reopen"
-          onClick={() => {
-            setSidebarCollapsed(false);
-            window.localStorage.setItem("julia-cosmet-sidebar", "open");
-          }}
-        >
-          Show menu
-        </button>
       ) : null}
 
       {ready ? <BottomNav screen={screen} orderCount={order.length} onChange={setScreen} /> : null}

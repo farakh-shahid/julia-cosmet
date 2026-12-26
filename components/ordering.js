@@ -15,6 +15,8 @@ import {
   LoaderCircle,
   Mail,
   Package,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   ScanLine,
   Search,
@@ -515,12 +517,23 @@ export function SideNav({
   const items = NAV_ITEMS;
   return (
     <aside className={`side-nav${collapsed ? " is-collapsed" : ""}`} aria-label="Order sections">
-      <div className="side-nav-brand">
-        <span className="side-nav-mark" aria-hidden="true">MU</span>
-        <div className="side-nav-brand-copy">
-          <strong>Julia Cosmet</strong>
-          <span>Order sheet</span>
+      <div className="side-nav-top">
+        <div className="side-nav-brand">
+          <span className="side-nav-mark" aria-hidden="true">MU</span>
+          <div className="side-nav-brand-copy">
+            <strong>Julia Cosmet</strong>
+            <span>Order sheet</span>
+          </div>
         </div>
+        <button
+          type="button"
+          className="side-nav-toggle"
+          aria-expanded={!collapsed}
+          aria-label={collapsed ? "Expand menu" : "Collapse menu"}
+          onClick={onToggle}
+        >
+          {collapsed ? <PanelLeftOpen size={18} aria-hidden="true" /> : <PanelLeftClose size={18} aria-hidden="true" />}
+        </button>
       </div>
       <nav className="side-nav-links">
         {items.map((item) => {
@@ -531,13 +544,14 @@ export function SideNav({
               key={item.id}
               type="button"
               aria-current={current ? "page" : undefined}
+              aria-label={item.railLabel}
               onClick={() => onChange(item.id)}
             >
               <span className="nav-icon">
                 <Icon size={20} aria-hidden="true" />
                 {item.id === "order" && orderCount ? <span className="nav-badge">{orderCount > 99 ? "99+" : orderCount}</span> : null}
               </span>
-              <span>{layout === "desktop" ? item.railLabel : item.railLabel}</span>
+              <span>{item.railLabel}</span>
             </button>
           );
         })}
@@ -555,14 +569,6 @@ export function SideNav({
           </div>
         </div>
       ) : null}
-      <button
-        type="button"
-        className="side-nav-toggle"
-        aria-expanded={!collapsed}
-        onClick={onToggle}
-      >
-        {collapsed ? "Show" : "Hide"}
-      </button>
     </aside>
   );
 }

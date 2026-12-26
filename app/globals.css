@@ -2678,8 +2678,7 @@ h3 {
 .sheet-table-size,
 .sheet-table-page-no,
 .side-nav,
-.order-rail,
-.sidebar-reopen {
+.order-rail {
   display: none;
 }
 
@@ -2712,14 +2711,6 @@ h3 {
     grid-template-columns: auto minmax(0, 1fr) 320px;
   }
 
-  .app-shell.is-sidebar-collapsed {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .app-shell.has-rail.is-sidebar-collapsed {
-    grid-template-columns: minmax(0, 1fr) 320px;
-  }
-
   .bottom-nav-shell,
   .source {
     display: none;
@@ -2744,15 +2735,24 @@ h3 {
     padding: 18px 14px 14px;
   }
 
-  .side-nav.is-collapsed {
-    display: none;
+  .side-nav-top {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .app-shell.is-desktop .side-nav-top {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
   }
 
   .side-nav-brand {
     display: grid;
     justify-items: center;
     gap: 8px;
-    margin-bottom: 18px;
   }
 
   .app-shell.is-desktop .side-nav-brand {
@@ -2861,8 +2861,7 @@ h3 {
   }
 
   .side-nav-file button,
-  .side-nav-toggle,
-  .sidebar-reopen {
+  .side-nav-toggle {
     border: 0;
     border-radius: 10px;
     background: rgba(255, 255, 255, 0.16);
@@ -2873,27 +2872,52 @@ h3 {
   }
 
   .side-nav-toggle {
-    margin-top: 10px;
-    width: 100%;
-    background: rgba(255, 255, 255, 0.16);
-    color: #fff;
-  }
-
-  .app-shell.is-desktop .side-nav-toggle {
-    background: rgba(255, 255, 255, 0.16);
-    color: #fff;
-  }
-
-  .sidebar-reopen {
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
     display: inline-flex;
     align-items: center;
-    position: fixed;
-    left: 12px;
-    bottom: 16px;
-    z-index: 45;
-    background: var(--accent);
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.16);
     color: #fff;
-    box-shadow: var(--shadow);
+  }
+
+  .side-nav.is-collapsed,
+  .app-shell.is-desktop .side-nav.is-collapsed {
+    width: 92px;
+    padding: 16px 8px 12px;
+  }
+
+  .side-nav.is-collapsed .side-nav-top,
+  .app-shell.is-desktop .side-nav.is-collapsed .side-nav-top {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .side-nav.is-collapsed .side-nav-brand,
+  .app-shell.is-desktop .side-nav.is-collapsed .side-nav-brand {
+    grid-template-columns: none;
+    justify-items: center;
+  }
+
+  .side-nav.is-collapsed .side-nav-brand-copy,
+  .side-nav.is-collapsed .side-nav-file,
+  .side-nav.is-collapsed .side-nav-links button > span:last-child,
+  .app-shell.is-desktop .side-nav.is-collapsed .side-nav-brand-copy,
+  .app-shell.is-desktop .side-nav.is-collapsed .side-nav-file,
+  .app-shell.is-desktop .side-nav.is-collapsed .side-nav-links button > span:last-child {
+    display: none;
+  }
+
+  .side-nav.is-collapsed .side-nav-links button,
+  .app-shell.is-desktop .side-nav.is-collapsed .side-nav-links button {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    min-height: 56px;
+    padding: 0;
+    font-size: 11px;
   }
 
   .app-header {
@@ -3070,9 +3094,6 @@ h3 {
     grid-template-columns: minmax(0, 1fr) 4.5rem 3rem 7.6rem;
   }
 
-  .side-nav-toggle {
-    font-size: 12px;
-  }
 }
 
 @media (min-width: 1100px) {
