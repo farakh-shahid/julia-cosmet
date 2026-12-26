@@ -2722,8 +2722,9 @@ h3 {
     display: flex;
     flex-direction: column;
     width: 92px;
-    background: #fff;
-    border-right: 1px solid var(--line);
+    background: var(--accent);
+    color: #fff;
+    border-right: 0;
     padding: 16px 8px 12px;
     min-height: 0;
   }
@@ -2795,7 +2796,7 @@ h3 {
     border: 0;
     border-radius: 14px;
     background: transparent;
-    color: var(--muted);
+    color: rgba(255, 255, 255, 0.82);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -2816,7 +2817,7 @@ h3 {
   }
 
   .side-nav-links button[aria-current="page"] {
-    background: #eef1fc;
+    background: #fff;
     color: var(--accent);
   }
 
@@ -2867,8 +2868,8 @@ h3 {
   .side-nav-toggle {
     margin-top: 10px;
     width: 100%;
-    background: var(--soft);
-    color: var(--ink);
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
   }
 
   .app-shell.is-desktop .side-nav-toggle {
