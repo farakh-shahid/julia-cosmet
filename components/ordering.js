@@ -29,7 +29,15 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import { groupHistoryItems, historyDateLabel } from "../lib/order-history";
+import {
+  groupHistoryByDay,
+  groupHistoryItems,
+  historyDayNumber,
+  historyDaySummary,
+  historyMonthShort,
+  historyRelativeAge,
+  historyWeekdayDate,
+} from "../lib/order-history";
 
 export const quantityFieldProps = {
   type: "text",
@@ -675,6 +683,7 @@ export function OrderRail({
   headingById,
   quantities,
   busy,
+  downloadPhase = "idle",
   onQuantityChange,
   onQuantityCommit,
   onReviewPdf,
@@ -700,10 +709,13 @@ export function OrderRail({
             <Share2 size={16} aria-hidden="true" />
             Share
           </button>
-          <button type="button" className="btn btn-primary" disabled={busy || !order.length} onClick={onDownload}>
-            <Download size={16} aria-hidden="true" />
-            Download
-          </button>
+          <DownloadPdfButton
+            className="btn btn-primary"
+            disabled={busy || !order.length}
+            phase={downloadPhase}
+            onClick={onDownload}
+            label="Download"
+          />
         </div>
         {shareOpen ? (
           <div className="order-rail-share">
@@ -750,10 +762,12 @@ export function OrderRail({
         <span>Total units</span>
         <strong>{units}</strong>
       </div>
-      <button type="button" className="btn btn-primary order-rail-download" disabled={busy || !order.length} onClick={onDownload}>
-        <Download size={16} aria-hidden="true" />
-        Download PDF
-      </button>
+      <DownloadPdfButton
+        className="btn btn-primary order-rail-download"
+        disabled={busy || !order.length}
+        phase={downloadPhase}
+        onClick={onDownload}
+      />
       <div className="order-rail-actions">
         <button type="button" className="btn btn-ghost" disabled={busy || !order.length} onClick={onReviewPdf}>
           Review
@@ -1099,6 +1113,7 @@ export function OrderSummary({
   onWhatsApp,
   onGoProducts,
   busy,
+  downloadPhase = "idle",
 }) {
   const groups = useMemo(() => groupOrderByCategory(order, headingById), [order, headingById]);
   const [activeCategory, setActiveCategory] = useState(0);
@@ -1303,10 +1318,12 @@ export function OrderSummary({
                 <Share2 size={16} aria-hidden="true" />
                 Share
               </button>
-              <button type="button" className="btn btn-primary" disabled={busy} onClick={onDownload}>
-                <Download size={16} aria-hidden="true" />
-                Download PDF
-              </button>
+              <DownloadPdfButton
+                className="btn btn-primary"
+                disabled={busy}
+                phase={downloadPhase}
+                onClick={onDownload}
+              />
             </div>
           ) : null}
         </nav>
@@ -1433,8 +1450,195 @@ export function PreviewToolbar({ page, pageCount, zoom, onPage, onZoomIn, onZoom
   );
 }
 
+function prefersReducedMotion() {
+  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function flyDownloadPdf(button) {
+  if (!button || prefersReducedMotion()) return;
+  const rect = button.getBoundingClientRect();
+  const node = document.createElement("div");
+  node.className = "fly-pdf";
+  node.innerHTML = "<b>PDF</b>";
+  node.style.left = `${rect.left + rect.width / 2 - 18}px`;
+  node.style.top = `${rect.top - 6}px`;
+  document.body.appendChild(node);
+  const animation = node.animate(
+    [
+      { transform: "translateY(0) scale(.5)", opacity: 0 },
+      { transform: "translateY(-46px) scale(1.08) rotate(-8deg)", opacity: 1, offset: 0.35 },
+      { transform: "translateY(-78px) scale(.95) rotate(5deg)", opacity: 1, offset: 0.7 },
+      { transform: "translateY(-120px) scale(.55)", opacity: 0 },
+    ],
+    { duration: 1100, easing: "cubic-bezier(.3,.7,.4,1)" }
+  );
+  animation.onfinish = () => node.remove();
+}
+
+export function DownloadPdfButton({
+  className = "",
+  disabled = false,
+  phase = "idle",
+  onClick,
+  label = "Download PDF",
+}) {
+  const buttonRef = useRef(null);
+  const widthRef = useRef("");
+  const busy = phase === "busy";
+  const done = phase === "done";
+
+  useLayoutEffect(() => {
+    const button = buttonRef.current;
+    if (!button) return;
+    if (busy || done) {
+      if (widthRef.current) button.style.width = widthRef.current;
+    } else {
+      button.style.width = "";
+      widthRef.current = `${Math.ceil(button.getBoundingClientRect().width)}px`;
+    }
+  }, [busy, done, label]);
+
+  useEffect(() => {
+    if (!done) return undefined;
+    const button = buttonRef.current;
+    if (!button) return undefined;
+    const visibleButtons = [...document.querySelectorAll(".dl-btn.is-done")].filter(
+      (node) => node.getClientRects().length > 0 && getComputedStyle(node).visibility !== "hidden"
+    );
+    if (visibleButtons[0] === button) flyDownloadPdf(button);
+    return undefined;
+  }, [done]);
+
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      className={`dl-btn ${className}${busy ? " is-busy" : ""}${done ? " is-done" : ""}`}
+      disabled={disabled && phase === "idle"}
+      aria-busy={busy || undefined}
+      aria-live="polite"
+      onClick={(event) => {
+        if (busy || done) return;
+        onClick?.(event);
+      }}
+    >
+      {busy ? (
+        <>
+          <span className="dl-fill" aria-hidden="true" />
+          <span className="dl-label">
+            <span className="dl-doc" aria-hidden="true">
+              <FileText size={16} />
+            </span>
+            Preparing…
+          </span>
+        </>
+      ) : done ? (
+        <span className="dl-label">
+          <svg
+            className="dl-check"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path pathLength="1" d="M5 12.5l4.5 4.5L19 7" />
+          </svg>
+          Downloaded
+        </span>
+      ) : (
+        <>
+          <Download size={16} aria-hidden="true" />
+          {label}
+        </>
+      )}
+    </button>
+  );
+}
+
+function HistoryDay({ day, timeZone }) {
+  const detailsRef = useRef(null);
+  const now = new Date();
+  useEffect(() => {
+    if (detailsRef.current) detailsRef.current.open = true;
+  }, [day.key]);
+  return (
+    <details ref={detailsRef} className="history-day">
+      <summary className="history-day-head">
+        <span className="history-day-chip" aria-hidden="true">
+          <b>{historyDayNumber(day.orderedAt, timeZone)}</b>
+          <span>{historyMonthShort(day.orderedAt, timeZone)}</span>
+        </span>
+        <span className="history-day-copy">
+          <strong>
+            {historyWeekdayDate(day.orderedAt, timeZone)}
+            <span className="history-day-age"> · {historyRelativeAge(day.orderedAt, now, timeZone)}</span>
+          </strong>
+          <span>{historyDaySummary(day)}</span>
+        </span>
+        <ChevronUp className="history-day-chevron" size={18} aria-hidden="true" />
+      </summary>
+      {day.orders.map((order) => {
+        const groups = groupHistoryItems(order.items);
+        return (
+          <article key={order.pdfId} className="history-sheet">
+            <header className="history-order-meta">
+              <strong>{order.pdfName}</strong>
+              <span>
+                {order.productCount} {order.productCount === 1 ? "product" : "products"}
+              </span>
+            </header>
+            {groups.map((group) => {
+              const tone = categoryTone(group.brand);
+              return (
+                <section key={group.brand} className="history-group" aria-label={group.brand}>
+                  <div
+                    className="history-brand"
+                    style={{
+                      "--brand": tone.mark,
+                      "--brand-bg": tone.bg,
+                      color: tone.ink,
+                    }}
+                  >
+                    <span className="sheet-table-brand-dot" style={{ background: tone.mark }} />
+                    <p>{group.brand}</p>
+                    <span>
+                      {group.items.length} {group.items.length === 1 ? "product" : "products"}
+                    </span>
+                  </div>
+                  <ul className="history-rows" style={{ "--brand": tone.mark }}>
+                    {group.items.map((item) => (
+                      <li key={item.productId} className="history-row">
+                        <div>
+                          <p className="product-name">{item.productName}</p>
+                          <p className="product-meta">
+                            <span className="category-chip" style={{ background: tone.bg, color: tone.ink }}>
+                              {group.brand}
+                            </span>
+                            {item.size ? <span className="tag">{item.size}</span> : null}
+                          </p>
+                        </div>
+                        <span className="history-qty">{item.quantity}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              );
+            })}
+          </article>
+        );
+      })}
+    </details>
+  );
+}
+
 export function HistoryScreen({ orders, week, date, loading, error, onWeek, onDate }) {
   const timeZone = typeof Intl === "undefined" ? "UTC" : Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const days = useMemo(() => groupHistoryByDay(orders, timeZone), [orders, timeZone]);
   return (
     <section className="history-screen">
       <div className="history-filters">
@@ -1469,53 +1673,9 @@ export function HistoryScreen({ orders, week, date, loading, error, onWeek, onDa
       ) : null}
 
       <div className="history-list">
-        {orders.map((order) => {
-          const groups = groupHistoryItems(order.items);
-          return (
-            <article key={order.pdfId} className="history-sheet">
-              <header className="history-sheet-head">
-                <span className="history-pdf" aria-hidden="true">PDF</span>
-                <div>
-                  <strong>{order.pdfName}</strong>
-                  <span>
-                    {historyDateLabel(order.orderedAt, timeZone)} · {order.productCount}{" "}
-                    {order.productCount === 1 ? "product" : "products"} ordered
-                  </span>
-                </div>
-              </header>
-              {groups.map((group) => {
-                const tone = categoryTone(group.brand);
-                return (
-                  <section key={group.brand} className="history-group" aria-label={group.brand}>
-                    <div className="history-brand">
-                      <span className="brand-mark" style={{ background: tone.mark }} />
-                      <p>{group.brand}</p>
-                      <span>
-                        {group.items.length} {group.items.length === 1 ? "product" : "products"}
-                      </span>
-                    </div>
-                    <ul className="history-rows" style={{ "--brand": tone.mark }}>
-                      {group.items.map((item) => (
-                        <li key={item.productId} className="history-row">
-                          <div>
-                            <p className="product-name">{item.productName}</p>
-                            <p className="product-meta">
-                              <span className="category-chip" style={{ background: tone.bg, color: tone.ink }}>
-                                {group.brand}
-                              </span>
-                              {item.size ? <span className="tag">{item.size}</span> : null}
-                            </p>
-                          </div>
-                          <span className="history-qty">{item.quantity}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                );
-              })}
-            </article>
-          );
-        })}
+        {days.map((day) => (
+          <HistoryDay key={day.key} day={day} timeZone={timeZone} />
+        ))}
       </div>
     </section>
   );

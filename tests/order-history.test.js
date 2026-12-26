@@ -3,7 +3,13 @@ const assert = require("node:assert/strict");
 const {
   HISTORY_IDS_KEY,
   filterHistory,
+  groupHistoryByDay,
   groupHistoryItems,
+  historyDayNumber,
+  historyDaySummary,
+  historyMonthShort,
+  historyRelativeAge,
+  historyWeekdayDate,
   isConfirmedHistory,
   readHistoryIds,
   rememberHistoryId,
@@ -90,4 +96,18 @@ test("groups an order by brand and keeps the PDF product count", () => {
   assert.equal(groups[0].brand, "AS I AM");
   assert.equal(groups[0].items.length, 2);
   assert.equal(orders[0].items.length, 2);
+});
+
+test("groups history by calendar day and labels the date instead of the PDF", () => {
+  const now = new Date("2026-12-26T12:00:00.000Z");
+  const days = groupHistoryByDay(orders, "UTC");
+  assert.deepEqual(
+    days.map((day) => day.key),
+    ["2026-12-26", "2026-12-19", "2026-12-12"]
+  );
+  assert.equal(historyDayNumber(orders[1].orderedAt, "UTC"), "19");
+  assert.equal(historyMonthShort(orders[1].orderedAt, "UTC"), "DEC");
+  assert.equal(historyWeekdayDate(orders[1].orderedAt, "UTC"), "Sat 19 Dec");
+  assert.equal(historyRelativeAge(orders[1].orderedAt, now, "UTC"), "1 week ago");
+  assert.equal(historyDaySummary(days[0]), "1 order · 2 products · 2 units");
 });

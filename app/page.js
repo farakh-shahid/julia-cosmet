@@ -98,6 +98,10 @@ export default function HomePage() {
   const [tableSearchDebounced, setTableSearchDebounced] = useState("");
   const [reviewOpen, setReviewOpen] = useState(false);
   const [historyPromptOpen, setHistoryPromptOpen] = useState(false);
+  const [downloadPhase, setDownloadPhase] = useState("idle");
+  const [downloadToast, setDownloadToast] = useState("");
+  const downloadResetRef = useRef(null);
+  const downloadToastRef = useRef(null);
   const historyDialogRef = useRef(null);
   const [pdfReviewOpen, setPdfReviewOpen] = useState(false);
   const [pdfReviewPage, setPdfReviewPage] = useState(1);
@@ -421,6 +425,11 @@ export default function HomePage() {
     if (!historyPromptOpen && dialog.open) dialog.close();
     return undefined;
   }, [historyPromptOpen]);
+
+  useEffect(() => () => {
+    window.clearTimeout(downloadResetRef.current);
+    window.clearTimeout(downloadToastRef.current);
+  }, []);
 
   useEffect(() => {
     if (headerSearchOpen) headerSearchRef.current?.focus();
@@ -1094,6 +1103,7 @@ export default function HomePage() {
       }
     }
     setBusy("Writing quantities into the original PDF…");
+    setDownloadPhase("busy");
     try {
       const res = await fetch("/api/pdf/export", {
         method: "POST",
@@ -1112,8 +1122,14 @@ export default function HomePage() {
         filenameFromContentDisposition(res.headers.get("Content-Disposition")) || orderPdfDownloadFilename();
       a.click();
       URL.revokeObjectURL(url);
-      setNotice("Updated PDF downloaded.");
+      setDownloadPhase("done");
+      setDownloadToast("Order PDF saved");
+      window.clearTimeout(downloadToastRef.current);
+      downloadToastRef.current = window.setTimeout(() => setDownloadToast(""), 3500);
+      window.clearTimeout(downloadResetRef.current);
+      downloadResetRef.current = window.setTimeout(() => setDownloadPhase("idle"), 2200);
     } catch (err) {
+      setDownloadPhase("idle");
       setError(err.message);
     } finally {
       setBusy("");
@@ -1532,7 +1548,8 @@ export default function HomePage() {
             order={order}
             headingById={headingById}
             quantities={sheetQty}
-            busy={Boolean(busy)}
+            busy={Boolean(busy) || downloadPhase !== "idle"}
+            downloadPhase={downloadPhase}
             onQuantityChange={changeReviewQuantity}
             onQuantityCommit={commitReviewQuantity}
             onReviewPdf={reviewPdf}
@@ -1619,7 +1636,8 @@ export default function HomePage() {
           order={order}
           headingById={headingById}
           quantities={sheetQty}
-          busy={Boolean(busy)}
+          busy={Boolean(busy) || downloadPhase !== "idle"}
+          downloadPhase={downloadPhase}
           onQuantityChange={changeReviewQuantity}
           onQuantityCommit={commitReviewQuantity}
           onReviewPdf={reviewPdf}
@@ -1868,6 +1886,10 @@ export default function HomePage() {
           </div>
         </div>
       ) : null}
+
+      <div className={`dl-toast${downloadToast ? " show" : ""}`} role="status" aria-live="polite">
+        {downloadToast}
+      </div>
     </div>
   );
 }
