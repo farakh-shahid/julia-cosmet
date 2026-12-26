@@ -2695,7 +2695,7 @@ h3 {
     max-width: none;
     width: 100%;
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     height: 100dvh;
     max-height: 100dvh;
     overflow: hidden;
@@ -2707,8 +2707,28 @@ h3 {
     max-height: 100dvh;
   }
 
-  .app-shell.has-rail {
+  .app-shell:has(> .side-nav) {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .app-shell:has(> .side-nav):has(> .order-rail) {
     grid-template-columns: auto minmax(0, 1fr) 320px;
+  }
+
+  .app-shell:not(:has(> .side-nav)) .upload-panel {
+    width: min(480px, calc(100% - 48px));
+    margin-inline: auto;
+    margin-top: 28px;
+  }
+
+  @supports not selector(:has(*)) {
+    .app-shell.has-sidebar {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .app-shell.has-sidebar.has-rail {
+      grid-template-columns: auto minmax(0, 1fr) 320px;
+    }
   }
 
   .bottom-nav-shell,

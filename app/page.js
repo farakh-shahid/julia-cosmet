@@ -1004,7 +1004,7 @@ export default function HomePage() {
   const showUpload = !restoring && !processing && (!ready || uploadOpen);
 
   return (
-    <div className={`app-shell ${ready ? "has-nav" : ""} ${ready && screen === "table" ? "is-table-screen" : ""} ${ready && screen === "order" && order.length ? "is-order-screen" : ""} ${layout !== "phone" ? `is-${layout}` : ""} ${ready && layout === "desktop" ? "has-rail" : ""}`}>
+    <div className={`app-shell ${ready ? "has-nav" : ""} ${ready && screen === "table" ? "is-table-screen" : ""} ${ready && screen === "order" && order.length ? "is-order-screen" : ""} ${layout !== "phone" ? `is-${layout}` : ""} ${ready && layout !== "phone" ? "has-sidebar" : ""} ${ready && layout === "desktop" ? "has-rail" : ""}`}>
       <WelcomeUsama />
       {ready && layout !== "phone" ? (
         <SideNav
