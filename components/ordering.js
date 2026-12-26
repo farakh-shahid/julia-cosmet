@@ -19,11 +19,13 @@ import {
   PanelLeftOpen,
   Plus,
   History,
+  Menu,
   ScanLine,
   Search,
   Share2,
   Table,
   Trash2,
+  X,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
@@ -463,6 +465,9 @@ const NAV_ITEMS = [
   { id: "history", label: "History", railLabel: "History", icon: History },
 ];
 
+const PHONE_BOTTOM_NAV_ITEMS = NAV_ITEMS.filter((item) => item.id !== "scan" && item.id !== "history");
+const PHONE_DRAWER_NAV_ITEMS = NAV_ITEMS.filter((item) => item.id === "scan" || item.id === "history");
+
 export function BottomNav({ screen, orderCount, onChange }) {
   const previousCount = useRef(orderCount);
   const [badgeBounce, setBadgeBounce] = useState(false);
@@ -478,7 +483,7 @@ export function BottomNav({ screen, orderCount, onChange }) {
     return undefined;
   }, [orderCount]);
 
-  const items = NAV_ITEMS;
+  const items = PHONE_BOTTOM_NAV_ITEMS;
   return (
     <div className="bottom-nav-shell">
       <nav className="bottom-nav" aria-label="Order sections">
@@ -502,6 +507,83 @@ export function BottomNav({ screen, orderCount, onChange }) {
         })}
       </nav>
     </div>
+  );
+}
+
+export function PhoneMenuButton({ open, onClick }) {
+  return (
+    <button
+      type="button"
+      className="header-icon phone-menu-toggle"
+      aria-label={open ? "Close menu" : "Open menu"}
+      aria-expanded={open}
+      aria-controls="phone-nav-drawer"
+      onClick={onClick}
+    >
+      <Menu size={20} aria-hidden="true" />
+    </button>
+  );
+}
+
+export function PhoneNavDrawer({ open, screen, locked = false, onChange, onClose }) {
+  const dialogRef = useRef(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return undefined;
+    if (open) {
+      if (!dialog.open) dialog.showModal();
+    } else if (dialog.open) {
+      dialog.close();
+    }
+    return undefined;
+  }, [open]);
+
+  return (
+    <dialog
+      ref={dialogRef}
+      id="phone-nav-drawer"
+      className="phone-nav-drawer"
+      aria-label="More pages"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div className="phone-nav-sheet">
+        <div className="phone-nav-sheet-top">
+          <strong>Menu</strong>
+          <button type="button" className="phone-nav-close" aria-label="Close menu" onClick={onClose}>
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
+        <nav className="phone-nav-links" aria-label="More order sections">
+          {PHONE_DRAWER_NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const current = screen === item.id;
+            const disabled = locked && item.id !== "history";
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-current={current ? "page" : undefined}
+                disabled={disabled}
+                onClick={() => {
+                  onChange(item.id);
+                  onClose();
+                }}
+              >
+                <Icon size={20} aria-hidden="true" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+    </dialog>
   );
 }
 

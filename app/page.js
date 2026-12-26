@@ -8,6 +8,8 @@ import {
   OrderRail,
   HistoryScreen,
   OrderSummary,
+  PhoneMenuButton,
+  PhoneNavDrawer,
   SideNav,
   PageSwitcher,
   PreviewToolbar,
@@ -33,6 +35,37 @@ async function hostedMode() {
   const res = await fetch("/api/config");
   const data = await res.json();
   return Boolean(data.hosted);
+}
+
+function uploadPercent(loaded, total) {
+  if (!total) return 0;
+  return Math.max(0, Math.min(100, Math.round((loaded / total) * 100)));
+}
+
+function postPdfUpload(form, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/pdf/upload");
+    xhr.responseType = "json";
+    xhr.upload.onprogress = (event) => {
+      if (!event.lengthComputable) return;
+      onProgress(uploadPercent(event.loaded, event.total));
+    };
+    xhr.onload = () => {
+      const data = xhr.response && typeof xhr.response === "object"
+        ? xhr.response
+        : (() => {
+            try {
+              return JSON.parse(xhr.responseText || "{}");
+            } catch {
+              return {};
+            }
+          })();
+      resolve({ ok: xhr.status >= 200 && xhr.status < 300, status: xhr.status, data });
+    };
+    xhr.onerror = () => reject(new Error("Could not upload the PDF."));
+    xhr.send(form);
+  });
 }
 
 export default function HomePage() {
@@ -81,6 +114,8 @@ export default function HomePage() {
   const [phoneLayout, setPhoneLayout] = useState(false);
   const [layout, setLayout] = useState("phone");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [phoneMenuOpen, setPhoneMenuOpen] = useState(false);
+  const [uploadPct, setUploadPct] = useState(0);
   const [restoring, setRestoring] = useState(true);
   const [recentSheets, setRecentSheets] = useState([]);
   const [historyOrders, setHistoryOrders] = useState([]);
@@ -366,6 +401,10 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
+    if (layout !== "phone") setPhoneMenuOpen(false);
+  }, [layout]);
+
+  useEffect(() => {
     if (screen !== "products" && screen !== "table") setHeaderSearchOpen(false);
   }, [screen]);
 
@@ -423,36 +462,45 @@ export default function HomePage() {
     }
     setError("");
     setBusy("Uploading PDF…");
+    setUploadPct(0);
     setSelected(null);
     setMatches([]);
     setOrder([]);
     setUploadOpen(false);
     try {
-      let res;
+      let data;
       if (await hostedMode()) {
         const blob = await uploadPresigned(`uploads/${file.name || "order.pdf"}`, file, {
           access: "private",
           handleUploadUrl: "/api/blob/upload",
           contentType: file.type || "application/pdf",
+          onUploadProgress: ({ loaded, total, percentage }) => {
+            setUploadPct(typeof percentage === "number" ? Math.round(percentage) : uploadPercent(loaded, total));
+          },
         });
-        res = await fetch("/api/pdf/upload", {
+        setUploadPct(100);
+        const res = await fetch("/api/pdf/upload", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ name: file.name || "order.pdf", blobUrl: blob.url }),
         });
+        data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Invalid PDF file.");
       } else {
         const form = new FormData();
         form.append("file", file);
-        res = await fetch("/api/pdf/upload", { method: "POST", body: form });
+        const uploaded = await postPdfUpload(form, setUploadPct);
+        data = uploaded.data;
+        if (!uploaded.ok) throw new Error(data.error || "Invalid PDF file.");
+        setUploadPct(100);
       }
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Invalid PDF file.");
       window.localStorage.setItem("julia-cosmet-pdf-id", data.id);
       const status = await refreshPdf(data.id);
       setPdf(status);
       watchPdf(data.id);
     } catch (err) {
       setBusy("");
+      setUploadPct(0);
       setError(err.message);
       setUploadOpen(true);
     }
@@ -1159,6 +1207,9 @@ export default function HomePage() {
       <div className="app-workspace">
       <header className={`app-header ${ready ? "is-compact" : ""} ${headerSearchOpen ? "is-searching" : ""} ${showUpload && !pdf && layout === "phone" ? "is-empty-phone" : ""}`}>
         <div className="header-sheet">
+          {layout === "phone" && !headerSearchOpen ? (
+            <PhoneMenuButton open={phoneMenuOpen} onClick={() => setPhoneMenuOpen((current) => !current)} />
+          ) : null}
           {headerSearchOpen ? (
             <label className="header-search">
               <span className="sr-only">Search products by name, brand, or code</span>
@@ -1237,7 +1288,17 @@ export default function HomePage() {
         {restoring ? <p className="empty-copy" role="status">Loading your order sheet…</p> : null}
         {error ? <div className="banner banner-error" role="alert">{error}</div> : null}
         {notice ? <div className="banner banner-ok" role="status">{notice}</div> : null}
-        {busy && !/^(Preparing PDF|Saving quantities|Writing quantities)/.test(busy) ? <div className="banner banner-busy" role="status">{busy}</div> : null}
+        {busy && !/^(Preparing PDF|Saving quantities|Writing quantities)/.test(busy) ? (
+          /^Uploading PDF/.test(busy) ? (
+            <div className="banner banner-busy banner-upload" role="status" aria-live="polite">
+              <progress className="banner-upload-progress" max={100} value={uploadPct} aria-label="PDF upload progress" />
+              <span className="banner-upload-fill" style={{ width: `${uploadPct}%` }} aria-hidden="true" />
+              <span className="banner-upload-label">{busy}</span>
+            </div>
+          ) : (
+            <div className="banner banner-busy" role="status">{busy}</div>
+          )
+        ) : null}
 
         {processing ? (
           <div className="progress-block" role="status" aria-live="polite">
@@ -1566,6 +1627,16 @@ export default function HomePage() {
           onEmail={() => openShare("email")}
           onWhatsApp={() => openShare("whatsapp")}
           onOpenPreview={() => setScreen("preview")}
+        />
+      ) : null}
+
+      {layout === "phone" ? (
+        <PhoneNavDrawer
+          open={phoneMenuOpen}
+          screen={screen}
+          locked={!ready}
+          onChange={setScreen}
+          onClose={() => setPhoneMenuOpen(false)}
         />
       ) : null}
 

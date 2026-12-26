@@ -401,6 +401,118 @@ h3 {
   color: var(--muted);
 }
 
+.banner-upload {
+  position: relative;
+  overflow: hidden;
+  border-style: dashed;
+  border-width: 1.5px;
+  text-align: center;
+  color: var(--ink);
+}
+
+.banner-upload-progress {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.banner-upload-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  background: color-mix(in srgb, var(--ok) 58%, white);
+  transition: width 140ms linear;
+}
+
+.banner-upload-label {
+  position: relative;
+  z-index: 1;
+}
+
+.phone-menu-toggle {
+  flex: none;
+}
+
+.phone-nav-drawer {
+  inset: 0 auto 0 0;
+  width: min(232px, 82vw);
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.phone-nav-drawer::backdrop {
+  background: rgb(18 21 40 / 0.42);
+}
+
+.phone-nav-sheet {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding: calc(16px + env(safe-area-inset-top, 0px)) 14px calc(16px + env(safe-area-inset-bottom, 0px));
+  background: var(--accent);
+  color: #fff;
+}
+
+.phone-nav-sheet-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.phone-nav-sheet-top strong {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.phone-nav-close {
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+.phone-nav-links {
+  display: grid;
+  gap: 6px;
+}
+
+.phone-nav-links button {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 0 12px;
+  text-align: left;
+}
+
+.phone-nav-links button[aria-current="page"] {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.phone-nav-links button:disabled {
+  opacity: 0.45;
+}
+
 .upload-panel,
 .confirm-panel,
 .status-panel {
@@ -1730,7 +1842,7 @@ h3 {
 .bottom-nav {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
   width: 100%;
   margin: 0;
@@ -3381,7 +3493,14 @@ h3 {
 }
 
 .app-header.is-empty-phone {
-  display: none;
+  padding-bottom: 16px;
+}
+
+@media (min-width: 768px) {
+  .phone-menu-toggle,
+  .phone-nav-drawer {
+    display: none;
+  }
 }
 
 .upload-home {
