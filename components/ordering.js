@@ -194,11 +194,15 @@ export function VirtualCatalog({ rows, values, resetKey, emptyLabel, onQuantityC
   const [rowHeights, setRowHeights] = useState({});
   const [range, setRange] = useState({ start: 0, end: 24 });
   const [collapsed, setCollapsed] = useState(() => new Set());
+  const [columns, setColumns] = useState(1);
 
   useEffect(() => {
     const el = scrollerRef.current;
     if (!el) return undefined;
-    const measure = () => setViewHeight(el.clientHeight || 520);
+    const measure = () => {
+      setViewHeight(el.clientHeight || 520);
+      setColumns(el.clientWidth >= 640 ? 2 : 1);
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
@@ -209,12 +213,40 @@ export function VirtualCatalog({ rows, values, resetKey, emptyLabel, onQuantityC
     if (scrollerRef.current) scrollerRef.current.scrollTop = 0;
     setRowHeights({});
     setRange({ start: 0, end: 24 });
-  }, [resetKey]);
+  }, [resetKey, columns]);
 
   const visibleRows = useMemo(() => {
-    if (!collapsed.size) return rows;
-    return rows.filter((row) => row.type === "heading" || !collapsed.has(row.heading));
-  }, [rows, collapsed]);
+    const openRows = collapsed.size
+      ? rows.filter((row) => row.type === "heading" || !collapsed.has(row.heading))
+      : rows;
+    if (columns < 2) return openRows;
+    const paired = [];
+    let pending = [];
+    const flush = () => {
+      for (let index = 0; index < pending.length; index += 2) {
+        const left = pending[index];
+        const right = pending[index + 1] || null;
+        paired.push({
+          type: "pair",
+          key: `pair-${left.key}`,
+          heading: left.heading,
+          left,
+          right,
+        });
+      }
+      pending = [];
+    };
+    for (const row of openRows) {
+      if (row.type === "heading") {
+        flush();
+        paired.push(row);
+      } else {
+        pending.push(row);
+      }
+    }
+    flush();
+    return paired;
+  }, [rows, collapsed, columns]);
 
   const groupStats = useMemo(() => {
     const stats = new Map();
@@ -341,10 +373,31 @@ export function VirtualCatalog({ rows, values, resetKey, emptyLabel, onQuantityC
           const next = visibleRows[rowIndex + 1];
           const first = !previous || previous.type === "heading";
           const last = !next || next.type === "heading";
+          if (row.type !== "pair") {
+            return (
+              <div
+                key={row.key}
+                className={`product-slot${first ? " is-first" : ""}${last ? " is-last" : ""}`}
+                data-row-key={row.key}
+                style={{
+                  transform: `translateY(${top}px)`,
+                  "--brand": tone.mark,
+                  "--brand-bg": tone.bg,
+                }}
+              >
+                <ProductRow
+                  product={row.product}
+                  value={values[row.product.id] || ""}
+                  onQuantityChange={onQuantityChange}
+                  onQuantityCommit={onQuantityCommit}
+                />
+              </div>
+            );
+          }
           return (
             <div
               key={row.key}
-              className={`product-slot${first ? " is-first" : ""}${last ? " is-last" : ""}`}
+              className={`product-pair${first ? " is-first" : ""}${last ? " is-last" : ""}`}
               data-row-key={row.key}
               style={{
                 transform: `translateY(${top}px)`,
@@ -352,12 +405,16 @@ export function VirtualCatalog({ rows, values, resetKey, emptyLabel, onQuantityC
                 "--brand-bg": tone.bg,
               }}
             >
-              <ProductRow
-                product={row.product}
-                value={values[row.product.id] || ""}
-                onQuantityChange={onQuantityChange}
-                onQuantityCommit={onQuantityCommit}
-              />
+              {[row.left, row.right].filter(Boolean).map((cell) => (
+                <div key={cell.key} className={`product-slot is-paired${first ? " is-first" : ""}${last ? " is-last" : ""}`}>
+                  <ProductRow
+                    product={cell.product}
+                    value={values[cell.product.id] || ""}
+                    onQuantityChange={onQuantityChange}
+                    onQuantityCommit={onQuantityCommit}
+                  />
+                </div>
+              ))}
             </div>
           );
         })}
@@ -365,6 +422,14 @@ export function VirtualCatalog({ rows, values, resetKey, emptyLabel, onQuantityC
     </div>
   );
 }
+
+const NAV_ITEMS = [
+  { id: "products", label: "Products", railLabel: "Products", icon: Package },
+  { id: "table", label: "Table", railLabel: "Table", icon: Table },
+  { id: "scan", label: "Scan", railLabel: "Scan", icon: ScanLine },
+  { id: "order", label: "My Order", railLabel: "My order", icon: ClipboardList },
+  { id: "preview", label: "PDF Preview", railLabel: "PDF preview", icon: FileText },
+];
 
 export function BottomNav({ screen, orderCount, onChange }) {
   const previousCount = useRef(orderCount);
@@ -381,13 +446,7 @@ export function BottomNav({ screen, orderCount, onChange }) {
     return undefined;
   }, [orderCount]);
 
-  const items = [
-    { id: "products", label: "Products", icon: Package },
-    { id: "table", label: "Table", icon: Table },
-    { id: "scan", label: "Scan", icon: ScanLine },
-    { id: "order", label: "My Order", icon: ClipboardList },
-    { id: "preview", label: "PDF Preview", icon: FileText },
-  ];
+  const items = NAV_ITEMS;
   return (
     <div className="bottom-nav-shell">
       <nav className="bottom-nav" aria-label="Order sections">
@@ -411,6 +470,179 @@ export function BottomNav({ screen, orderCount, onChange }) {
         })}
       </nav>
     </div>
+  );
+}
+
+export function SideNav({
+  screen,
+  orderCount,
+  onChange,
+  collapsed,
+  onToggle,
+  layout,
+  pdf,
+  catalogCount,
+  onViewPdf,
+  onChangeCatalogue,
+}) {
+  const items = NAV_ITEMS;
+  return (
+    <aside className={`side-nav${collapsed ? " is-collapsed" : ""}`} aria-label="Order sections">
+      <div className="side-nav-brand">
+        <span className="side-nav-mark" aria-hidden="true">MU</span>
+        <div className="side-nav-brand-copy">
+          <strong>Julia Cosmet</strong>
+          <span>Order sheet</span>
+        </div>
+      </div>
+      <nav className="side-nav-links">
+        {items.map((item) => {
+          const Icon = item.icon;
+          const current = screen === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              aria-current={current ? "page" : undefined}
+              onClick={() => onChange(item.id)}
+            >
+              <span className="nav-icon">
+                <Icon size={20} aria-hidden="true" />
+                {item.id === "order" && orderCount ? <span className="nav-badge">{orderCount > 99 ? "99+" : orderCount}</span> : null}
+              </span>
+              <span>{layout === "desktop" ? item.railLabel : item.railLabel}</span>
+            </button>
+          );
+        })}
+      </nav>
+      {pdf ? (
+        <div className="side-nav-file">
+          <p>{pdf.name}</p>
+          <span>
+            {pdf.pageCount} {pdf.pageCount === 1 ? "page" : "pages"}
+            {catalogCount ? ` · ${catalogCount} products` : ""}
+          </span>
+          <div>
+            <button type="button" onClick={onViewPdf}>View PDF</button>
+            <button type="button" onClick={onChangeCatalogue}>Change</button>
+          </div>
+        </div>
+      ) : null}
+      <button
+        type="button"
+        className="side-nav-toggle"
+        aria-expanded={!collapsed}
+        onClick={onToggle}
+      >
+        {collapsed ? "Show" : "Hide"}
+      </button>
+    </aside>
+  );
+}
+
+export function OrderRail({
+  screen,
+  pdf,
+  previewPage,
+  order,
+  headingById,
+  quantities,
+  busy,
+  onQuantityChange,
+  onQuantityCommit,
+  onReviewPdf,
+  onDownload,
+  onEmail,
+  onWhatsApp,
+  onOpenPreview,
+}) {
+  const [shareOpen, setShareOpen] = useState(false);
+  if (!pdf) return null;
+  if (screen === "order") {
+    return (
+      <aside className="order-rail" aria-label="PDF preview">
+        <div className="order-rail-head">
+          <h2>PDF preview</h2>
+          <span className="order-rail-live">Live</span>
+        </div>
+        <button type="button" className="order-rail-preview" onClick={onOpenPreview}>
+          <img src={`/api/pdf/${pdf.id}/review-page/${previewPage || 1}`} alt={`Order sheet page ${previewPage || 1}`} />
+        </button>
+        <div className="order-rail-actions">
+          <button type="button" className="btn btn-ghost" disabled={busy || !order.length} onClick={() => setShareOpen(true)}>
+            <Share2 size={16} aria-hidden="true" />
+            Share
+          </button>
+          <button type="button" className="btn btn-primary" disabled={busy || !order.length} onClick={onDownload}>
+            <Download size={16} aria-hidden="true" />
+            Download
+          </button>
+        </div>
+        {shareOpen ? (
+          <div className="order-rail-share">
+            <button type="button" onClick={() => { setShareOpen(false); onWhatsApp(); }}>WhatsApp</button>
+            <button type="button" onClick={() => { setShareOpen(false); onEmail(); }}>Email</button>
+          </div>
+        ) : null}
+      </aside>
+    );
+  }
+
+  const units = order.reduce((sum, item) => sum + (Number(quantities?.[item.id] ?? item.quantity) || 0), 0);
+  return (
+    <aside className="order-rail" aria-label="Current order">
+      <div className="order-rail-head">
+        <h2>Current order</h2>
+        <span>{order.length} {order.length === 1 ? "product" : "products"}</span>
+      </div>
+      <div className="order-rail-list">
+        {order.length ? order.map((item) => {
+          const brand = orderCategory(item, headingById);
+          return (
+            <div key={item.id} className="order-rail-item">
+              <div>
+                <p>{item.product_name}</p>
+                <span>{[item.size_variant, brand].filter(Boolean).join(" · ")}</span>
+              </div>
+              <QuantityStepper
+                compact
+                disabled={busy}
+                value={quantities?.[item.id] ?? String(item.quantity || "")}
+                label={item.product_code || item.product_name}
+                onChange={(next, invalid) => {
+                  if (!invalid && !String(next || "").trim()) return;
+                  onQuantityChange(item.id, next, invalid);
+                }}
+                onCommit={(next) => onQuantityCommit(item.id, next)}
+              />
+            </div>
+          );
+        }) : <p className="helper-copy">No products in this order yet.</p>}
+      </div>
+      <div className="order-rail-total">
+        <span>Total units</span>
+        <strong>{units}</strong>
+      </div>
+      <button type="button" className="btn btn-primary order-rail-download" disabled={busy || !order.length} onClick={onDownload}>
+        <Download size={16} aria-hidden="true" />
+        Download PDF
+      </button>
+      <div className="order-rail-actions">
+        <button type="button" className="btn btn-ghost" disabled={busy || !order.length} onClick={onReviewPdf}>
+          Review
+        </button>
+        <button type="button" className="btn btn-ghost" disabled={busy || !order.length} onClick={() => setShareOpen(true)}>
+          <Share2 size={16} aria-hidden="true" />
+          Share
+        </button>
+      </div>
+      {shareOpen ? (
+        <div className="order-rail-share">
+          <button type="button" onClick={() => { setShareOpen(false); onWhatsApp(); }}>WhatsApp</button>
+          <button type="button" onClick={() => { setShareOpen(false); onEmail(); }}>Email</button>
+        </div>
+      ) : null}
+    </aside>
   );
 }
 
@@ -807,6 +1039,14 @@ export function OrderSummary({
 
   return (
     <section className="order-screen">
+      {order.length ? (
+        <div className="order-stat-cards">
+          <div><strong>{order.length}</strong><span>Products</span></div>
+          <div><strong>{units}</strong><span>Units</span></div>
+          <div><strong>{groups.length}</strong><span>Brands</span></div>
+        </div>
+      ) : null}
+
       {order.length ? (
         <div className="order-stats-bar">
           <p className="order-count-badge" aria-live="polite">

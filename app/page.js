@@ -2,10 +2,12 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { uploadPresigned } from "@vercel/blob/client";
-import { ArrowLeftRight, Download, File as FileIcon, FileText, Search, X } from "lucide-react";
+import { ArrowLeftRight, Download, File as FileIcon, FileText, Menu, Search, X } from "lucide-react";
 import {
   BottomNav,
+  OrderRail,
   OrderSummary,
+  SideNav,
   PageSwitcher,
   PreviewToolbar,
   QuantityStepper,
@@ -69,6 +71,8 @@ export default function HomePage() {
   const [catalogueOpen, setCatalogueOpen] = useState(false);
   const [headerSearchOpen, setHeaderSearchOpen] = useState(false);
   const [phoneLayout, setPhoneLayout] = useState(false);
+  const [layout, setLayout] = useState("phone");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [restoring, setRestoring] = useState(true);
   const pollRef = useRef(null);
   const photoInputRef = useRef(null);
@@ -272,11 +276,20 @@ export default function HomePage() {
   }, [scanQuery]);
 
   useEffect(() => {
-    const media = window.matchMedia("(max-width: 719px)");
-    const update = () => setPhoneLayout(media.matches);
+    const phone = window.matchMedia("(max-width: 767px)");
+    const desktop = window.matchMedia("(min-width: 1100px)");
+    const update = () => {
+      setPhoneLayout(phone.matches);
+      setLayout(desktop.matches ? "desktop" : phone.matches ? "phone" : "tablet");
+    };
     update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
+    phone.addEventListener("change", update);
+    desktop.addEventListener("change", update);
+    setSidebarCollapsed(window.localStorage.getItem("julia-cosmet-sidebar") === "collapsed");
+    return () => {
+      phone.removeEventListener("change", update);
+      desktop.removeEventListener("change", update);
+    };
   }, []);
 
   useEffect(() => {
@@ -965,8 +978,29 @@ export default function HomePage() {
   const showUpload = !restoring && !processing && (!ready || uploadOpen);
 
   return (
-    <div className={`app-shell ${ready ? "has-nav" : ""} ${ready && screen === "table" ? "is-table-screen" : ""} ${ready && screen === "order" && order.length ? "is-order-screen" : ""}`}>
+    <div className={`app-shell ${ready ? "has-nav" : ""} ${ready && screen === "table" ? "is-table-screen" : ""} ${ready && screen === "order" && order.length ? "is-order-screen" : ""} ${layout !== "phone" ? `is-${layout}` : ""} ${sidebarCollapsed && layout !== "phone" ? "is-sidebar-collapsed" : ""} ${ready && layout === "desktop" ? "has-rail" : ""}`}>
       <WelcomeUsama />
+      {ready && layout !== "phone" ? (
+        <SideNav
+          screen={screen}
+          orderCount={order.length}
+          onChange={setScreen}
+          collapsed={sidebarCollapsed}
+          layout={layout}
+          pdf={pdf}
+          catalogCount={catalog.length}
+          onViewPdf={() => setScreen("preview")}
+          onChangeCatalogue={() => setCatalogueOpen(true)}
+          onToggle={() => {
+            setSidebarCollapsed((current) => {
+              const next = !current;
+              window.localStorage.setItem("julia-cosmet-sidebar", next ? "collapsed" : "open");
+              return next;
+            });
+          }}
+        />
+      ) : null}
+      <div className="app-workspace">
       <header className={`app-header ${ready ? "is-compact" : ""} ${headerSearchOpen ? "is-searching" : ""}`}>
         <div className="header-sheet">
           {headerSearchOpen ? (
@@ -989,8 +1023,8 @@ export default function HomePage() {
             </label>
           ) : (
             <div className="sheet-copy">
-              <p className="eyebrow">Order sheet</p>
-              <h1 className="title">Julia Cosmet</h1>
+              <p className="eyebrow">{layout === "phone" ? "Order sheet" : pdf?.name || "Order sheet"}</p>
+              <h1 className="title">{layout === "phone" ? "Julia Cosmet" : ({ products: "Products", table: "Catalogue table", scan: "Scan", order: "My order", preview: "PDF preview" }[screen] || "Julia Cosmet")}</h1>
             </div>
           )}
           <div className="header-actions">
@@ -1003,6 +1037,19 @@ export default function HomePage() {
               tabIndex={-1}
               aria-hidden="true"
             />
+            {layout !== "phone" && sidebarCollapsed ? (
+              <button
+                type="button"
+                className="header-icon"
+                aria-label="Show menu"
+                onClick={() => {
+                  setSidebarCollapsed(false);
+                  window.localStorage.setItem("julia-cosmet-sidebar", "open");
+                }}
+              >
+                <Menu size={18} aria-hidden="true" />
+              </button>
+            ) : null}
             {ready && (screen === "products" || screen === "table") && !headerSearchOpen ? (
               <button
                 type="button"
@@ -1245,6 +1292,39 @@ export default function HomePage() {
           </section>
         ) : null}
       </main>
+      </div>
+
+      {ready && layout === "desktop" ? (
+        <OrderRail
+          screen={screen}
+          pdf={pdf}
+          previewPage={previewPage}
+          order={order}
+          headingById={headingById}
+          quantities={sheetQty}
+          busy={Boolean(busy)}
+          onQuantityChange={changeReviewQuantity}
+          onQuantityCommit={commitReviewQuantity}
+          onReviewPdf={reviewPdf}
+          onDownload={openDownloadReview}
+          onEmail={() => openShare("email")}
+          onWhatsApp={() => openShare("whatsapp")}
+          onOpenPreview={() => setScreen("preview")}
+        />
+      ) : null}
+
+      {ready && layout !== "phone" && sidebarCollapsed ? (
+        <button
+          type="button"
+          className="sidebar-reopen"
+          onClick={() => {
+            setSidebarCollapsed(false);
+            window.localStorage.setItem("julia-cosmet-sidebar", "open");
+          }}
+        >
+          Show menu
+        </button>
+      ) : null}
 
       {ready ? <BottomNav screen={screen} orderCount={order.length} onChange={setScreen} /> : null}
 
@@ -1506,6 +1586,12 @@ function OrderSheetTable({ page, products, headingById, values, onChange, onComm
         return (
           <div key={pageNumber} className="sheet-table-page">
             {showPage ? <h3>Page {pageNumber}</h3> : null}
+            <div className="sheet-table-headrow" aria-hidden="true">
+              <span>Product</span>
+              <span>Size</span>
+              <span>Page</span>
+              <span>Qty</span>
+            </div>
             <div
               className={`sheet-table-columns ${columns.length > 1 ? "is-split" : ""}`}
               style={{ "--sheet-cols": columns.length }}
@@ -1544,6 +1630,8 @@ function OrderSheetTable({ page, products, headingById, values, onChange, onComm
                                     .join(" · ")}
                                 </p>
                               </div>
+                              <span className="sheet-table-size">{product.size_variant || "—"}</span>
+                              <span className="sheet-table-page-no">{showPage || product.page_number ? product.page_number : ""}</span>
                               <QuantityStepper
                                 compact
                                 value={value}
