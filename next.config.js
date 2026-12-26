@@ -17,6 +17,10 @@ const nextConfig = {
         "./node_modules/tesseract.js/**/*",
         "./node_modules/tesseract.js-core/**/*",
       ],
+      "/api/pdf/[id]/review-page/[page]": [
+        "./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs",
+        "./node_modules/pdfjs-dist/standard_fonts/**/*",
+      ],
       "/api/match": [
         "./node_modules/tesseract.js/**/*",
         "./node_modules/tesseract.js-core/**/*",

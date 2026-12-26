@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { uploadPresigned } from "@vercel/blob/client";
-import { ArrowLeftRight, File as FileIcon, FileText, Search, X } from "lucide-react";
+import { ArrowLeftRight, Download, File as FileIcon, FileText, Search, X } from "lucide-react";
 import {
   BottomNav,
   OrderSummary,
@@ -43,7 +43,6 @@ export default function HomePage() {
   const [previewPage, setPreviewPage] = useState(1);
   const [previewZoom, setPreviewZoom] = useState(1);
   const [placing, setPlacing] = useState(false);
-  const [moveOpen, setMoveOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [leavingReview, setLeavingReview] = useState({});
   const leavingReviewTimers = useRef({});
@@ -60,6 +59,7 @@ export default function HomePage() {
   const [pdfReviewPage, setPdfReviewPage] = useState(1);
   const [pdfReviewZoom, setPdfReviewZoom] = useState(1);
   const [pdfReviewStamp, setPdfReviewStamp] = useState(0);
+  const [pdfReviewFailed, setPdfReviewFailed] = useState(false);
   const [shareKind, setShareKind] = useState("");
   const [shareEmail, setShareEmail] = useState("");
   const [shareReady, setShareReady] = useState(false);
@@ -786,6 +786,7 @@ export default function HomePage() {
       setPdfReviewPage(first?.page_number || 1);
       setPdfReviewZoom(1);
       setPdfReviewStamp(Date.now());
+      setPdfReviewFailed(false);
       setPdfReviewOpen(true);
     } catch (err) {
       setError(err.message);
@@ -1196,58 +1197,10 @@ export default function HomePage() {
                 onPage={(page) => {
                   setPreviewPage(Math.min(pdf.pageCount, Math.max(1, page)));
                   setPlacing(false);
-                  setMoveOpen(false);
                 }}
                 onZoomIn={() => setPreviewZoom((zoom) => Math.min(2.5, Number((zoom + 0.25).toFixed(2))))}
                 onZoomOut={() => setPreviewZoom((zoom) => Math.max(1, Number((zoom - 0.25).toFixed(2))))}
               />
-              <button type="button" className="primary-button" disabled={!order.length && !sheetDirty} onClick={openDownloadReview}>
-                Download PDF
-              </button>
-            </div>
-            <div className="preview-move">
-              <button
-                type="button"
-                className="secondary-button"
-                onClick={() => {
-                  if (moveOpen) {
-                    setMoveOpen(false);
-                    setPlacing(false);
-                    return;
-                  }
-                  setMoveOpen(true);
-                  setPlacing(Boolean(selected && selected.page_number === previewPage));
-                }}
-              >
-                {moveOpen ? "Cancel move" : "Move quantity box"}
-              </button>
-              {moveOpen ? (
-                <label className="preview-move-pick">
-                  Choose the product
-                  <select
-                    value={selected?.page_number === previewPage ? selected.id : ""}
-                    onChange={(event) => {
-                      const product = catalog.find((item) => item.id === event.target.value) || null;
-                      setSelected(product);
-                      setPlacing(Boolean(product));
-                    }}
-                  >
-                    <option value="">Select a product</option>
-                    {catalog
-                      .filter((product) => product.page_number === previewPage)
-                      .map((product) => (
-                        <option key={product.id} value={product.id}>
-                          {[product.product_code, product.product_name].filter(Boolean).join(" · ")}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-              ) : null}
-              <p className="helper-copy">
-                {placing && selected
-                  ? `Tap the sheet where ${selected.product_name} quantity should be written.`
-                  : "If a quantity box is in the wrong place, choose the product and tap the correct spot."}
-              </p>
             </div>
             <div className="preview-stage">
               <div className={`preview-canvas${placing ? " is-placing" : ""}`} style={{ width: `${previewZoom * 100}%` }}>
@@ -1273,9 +1226,15 @@ export default function HomePage() {
                 />
               </div>
             </div>
-            <p className="helper-copy">
-              Check the quantities on this page before downloading. Empty a box to remove that product. Use zoom to inspect the sheet.
-            </p>
+            <button
+              type="button"
+              className="preview-download"
+              disabled={Boolean(busy) || (!order.length && !sheetDirty)}
+              onClick={openDownloadReview}
+              aria-label="Download PDF"
+            >
+              <Download size={22} aria-hidden="true" />
+            </button>
           </section>
         ) : null}
       </main>
@@ -1359,16 +1318,24 @@ export default function HomePage() {
                 page={pdfReviewPage}
                 pageCount={pdf.pageCount}
                 zoom={pdfReviewZoom}
-                onPage={(page) => setPdfReviewPage(Math.min(pdf.pageCount, Math.max(1, page)))}
+                onPage={(page) => {
+                  setPdfReviewFailed(false);
+                  setPdfReviewPage(Math.min(pdf.pageCount, Math.max(1, page)));
+                }}
                 onZoomIn={() => setPdfReviewZoom((zoom) => Math.min(2.5, Number((zoom + 0.25).toFixed(2))))}
                 onZoomOut={() => setPdfReviewZoom((zoom) => Math.max(1, Number((zoom - 0.25).toFixed(2))))}
               />
               <div className="pdf-review-stage">
                 <div className="pdf-review-canvas" style={{ width: `${pdfReviewZoom * 100}%` }}>
-                  <img
-                    src={`/api/pdf/${pdf.id}/review-page/${pdfReviewPage}?v=${pdfReviewStamp}`}
-                    alt={`Reviewed PDF page ${pdfReviewPage}`}
-                  />
+                  {pdfReviewFailed ? (
+                    <p className="helper-copy">Could not open the review PDF.</p>
+                  ) : (
+                    <img
+                      src={`/api/pdf/${pdf.id}/review-page/${pdfReviewPage}?v=${pdfReviewStamp}`}
+                      alt={`Reviewed PDF page ${pdfReviewPage}`}
+                      onError={() => setPdfReviewFailed(true)}
+                    />
+                  )}
                 </div>
               </div>
             </div>

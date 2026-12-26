@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import { getPdf, listExportItems } from "@/lib/store";
 import { exportWorkPath } from "@/lib/files";
+import { prepareExportPdf } from "@/lib/export-pdf";
 import { renderPdfPage, stampQuantitiesOnImage } from "@/lib/pdf-render";
 
 export const runtime = "nodejs";
@@ -18,12 +19,12 @@ export async function GET(_request, { params }) {
     return NextResponse.json({ error: "Page preview not found." }, { status: 404 });
   }
 
-  const exportPath = exportWorkPath(params.id);
-  if (!fs.existsSync(exportPath)) {
-    return NextResponse.json({ error: "Review PDF is not ready." }, { status: 404 });
-  }
-
   try {
+    let exportPath = exportWorkPath(params.id);
+    if (!fs.existsSync(exportPath)) {
+      ({ outputPath: exportPath } = await prepareExportPdf(params.id));
+    }
+
     const outputDir = path.join(path.dirname(exportPath), `${params.id}-review`);
     const rendered = await renderPdfPage(exportPath, outputDir, pageNumber, 2);
     const items = (await listExportItems(pdf.id)).filter((item) => item.page_number === pageNumber);
@@ -37,6 +38,9 @@ export async function GET(_request, { params }) {
     });
   } catch (error) {
     console.error("[review-page]", error);
-    return NextResponse.json({ error: "Could not open the review PDF." }, { status: 500 });
+    return NextResponse.json(
+      { error: error.message || "Could not open the review PDF." },
+      { status: error.status || 500 }
+    );
   }
 }
