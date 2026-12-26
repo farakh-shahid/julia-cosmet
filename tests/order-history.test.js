@@ -4,6 +4,7 @@ const {
   HISTORY_IDS_KEY,
   filterHistory,
   groupHistoryItems,
+  isConfirmedHistory,
   readHistoryIds,
   rememberHistoryId,
   weekRange,
@@ -75,6 +76,12 @@ test("filters saved orders by week and by one date", () => {
     filterHistory(orders, { week: "all", now, timeZone: "UTC" }).map((order) => order.pdfId),
     ["this-week", "last-week", "older"]
   );
+});
+
+test("keeps an order out of history until download confirms it", () => {
+  assert.equal(isConfirmedHistory({ confirmed: 0, productCount: 2 }), false);
+  assert.equal(isConfirmedHistory({ confirmed: 1, productCount: 2 }), true);
+  assert.equal(isConfirmedHistory({ confirmed: 1, productCount: 0 }), false);
 });
 
 test("groups an order by brand and keeps the PDF product count", () => {

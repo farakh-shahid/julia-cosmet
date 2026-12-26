@@ -64,6 +64,8 @@ export default function HomePage() {
   const [tableSearch, setTableSearch] = useState("");
   const [tableSearchDebounced, setTableSearchDebounced] = useState("");
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [historyPromptOpen, setHistoryPromptOpen] = useState(false);
+  const historyDialogRef = useRef(null);
   const [pdfReviewOpen, setPdfReviewOpen] = useState(false);
   const [pdfReviewPage, setPdfReviewPage] = useState(1);
   const [pdfReviewZoom, setPdfReviewZoom] = useState(1);
@@ -172,7 +174,6 @@ export default function HomePage() {
     const data = await res.json();
     if (res.ok) {
       const items = data.items || [];
-      if (items.length) rememberHistoryId(window.localStorage, id);
       setOrder(items);
       if (!sheetDirty) {
         const next = {};
@@ -373,6 +374,14 @@ export default function HomePage() {
     loadHistory();
     return undefined;
   }, [screen, restoring]);
+
+  useEffect(() => {
+    const dialog = historyDialogRef.current;
+    if (!dialog) return undefined;
+    if (historyPromptOpen && !dialog.open) dialog.showModal();
+    if (!historyPromptOpen && dialog.open) dialog.close();
+    return undefined;
+  }, [historyPromptOpen]);
 
   useEffect(() => {
     if (headerSearchOpen) headerSearchRef.current?.focus();
@@ -1014,6 +1023,28 @@ export default function HomePage() {
     const saved = await reviewSave.current;
     if (saved === false) return;
     setReviewOpen(false);
+    setHistoryPromptOpen(true);
+  }
+
+  async function finishDownload(includeHistory) {
+    if (!pdf?.id) return;
+    setHistoryPromptOpen(false);
+    setError("");
+    if (includeHistory) {
+      try {
+        const historyRes = await fetch("/api/history", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pdfId: pdf.id }),
+        });
+        const historyData = await historyRes.json();
+        if (!historyRes.ok) throw new Error(historyData.error || "Could not save this order to History.");
+        rememberHistoryId(window.localStorage, pdf.id);
+      } catch (err) {
+        setError(err.message || "Could not save this order to History.");
+        return;
+      }
+    }
     setBusy("Writing quantities into the original PDF…");
     try {
       const res = await fetch("/api/pdf/export", {
@@ -1677,6 +1708,40 @@ export default function HomePage() {
             </div>
           </div>
         </div>
+      ) : null}
+
+      {historyPromptOpen ? (
+        <dialog
+          ref={historyDialogRef}
+          className="history-dialog"
+          aria-labelledby="history-prompt-title"
+          onCancel={(event) => {
+            event.preventDefault();
+            setHistoryPromptOpen(false);
+            setReviewOpen(true);
+          }}
+        >
+          <h2 id="history-prompt-title">Add this order to History?</h2>
+          <p>Save the PDF name, products, brands, and quantities from this download.</p>
+          <div className="dialog-actions">
+            <button type="button" className="primary-button" onClick={() => finishDownload(true)}>
+              Yes, add to History
+            </button>
+            <button type="button" className="ghost-button" onClick={() => finishDownload(false)}>
+              No, just download
+            </button>
+            <button
+              type="button"
+              className="ghost-button"
+              onClick={() => {
+                setHistoryPromptOpen(false);
+                setReviewOpen(true);
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        </dialog>
       ) : null}
 
       {reviewOpen ? (
