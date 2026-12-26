@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { uploadPresigned } from "@vercel/blob/client";
-import { ArrowLeftRight, Download, File as FileIcon, FileText, Search, X } from "lucide-react";
+import { ArrowLeftRight, Download, File as FileIcon, FileText, Search, Upload, X } from "lucide-react";
 import {
   BottomNav,
   OrderRail,
@@ -22,6 +22,8 @@ import {
 } from "../components/ordering";
 import { filenameFromContentDisposition, orderPdfDownloadFilename } from "../lib/download-filename";
 import { readSavedScreen, saveScreen } from "../lib/screen-state";
+import { MAX_PDF_LABEL, pdfLimitError } from "../lib/pdf-limit";
+import { forgetRecentSheet, readRecentSheets, recentSheetAge, rememberRecentSheet } from "../lib/recent-sheets";
 import { WelcomeUsama } from "../components/welcome";
 
 async function hostedMode() {
@@ -75,6 +77,8 @@ export default function HomePage() {
   const [layout, setLayout] = useState("phone");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [restoring, setRestoring] = useState(true);
+  const [recentSheets, setRecentSheets] = useState([]);
+  const [dropActive, setDropActive] = useState(false);
   const pollRef = useRef(null);
   const photoInputRef = useRef(null);
   const cameraInputRef = useRef(null);
@@ -144,6 +148,14 @@ export default function HomePage() {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Could not read PDF status.");
     setPdf(data);
+    if (data.status === "ready") {
+      setRecentSheets(rememberRecentSheet(window.localStorage, {
+        id: data.id,
+        name: data.name,
+        pageCount: data.pageCount,
+        productCount: data.productCount,
+      }));
+    }
     return data;
   }
 
@@ -255,6 +267,7 @@ export default function HomePage() {
   }, [ready, restoring, screen]);
 
   useEffect(() => {
+    setRecentSheets(readRecentSheets(window.localStorage));
     const savedId = window.localStorage.getItem("julia-cosmet-pdf-id");
     if (!savedId) {
       setRestoring(false);
@@ -353,9 +366,13 @@ export default function HomePage() {
     if (orderTableScrollRef.current) orderTableScrollRef.current.scrollTop = 0;
   }, [previewPage, tableSearchDebounced, screen]);
 
-  async function onUploadPdf(event) {
-    const file = event.target.files?.[0];
-    if (!file) return;
+  async function uploadPdfFile(file) {
+    const limitError = pdfLimitError(file);
+    if (limitError) {
+      setError(limitError);
+      setUploadOpen(true);
+      return;
+    }
     setError("");
     setBusy("Uploading PDF…");
     setSelected(null);
@@ -390,6 +407,33 @@ export default function HomePage() {
       setBusy("");
       setError(err.message);
       setUploadOpen(true);
+    }
+  }
+
+  async function onUploadPdf(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    await uploadPdfFile(file);
+  }
+
+  async function openRecentSheet(id) {
+    setError("");
+    setBusy("");
+    setRestoring(true);
+    try {
+      const status = await refreshPdf(id);
+      if (status.status !== "ready") throw new Error("That order sheet is not ready yet.");
+      window.localStorage.setItem("julia-cosmet-pdf-id", id);
+      await refreshOrder(id);
+      await refreshCatalog(id);
+      setScreen(readSavedScreen(window.localStorage));
+      setUploadOpen(false);
+    } catch (err) {
+      setRecentSheets(forgetRecentSheet(window.localStorage, id));
+      setPdf(null);
+      setError(err.message || "That order sheet is no longer available.");
+    } finally {
+      setRestoring(false);
     }
   }
 
@@ -508,6 +552,7 @@ export default function HomePage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not delete the PDF.");
       window.localStorage.removeItem("julia-cosmet-pdf-id");
+      setRecentSheets(forgetRecentSheet(window.localStorage, pdf.id));
       for (const timer of Object.values(sheetSaveTimers.current)) clearTimeout(timer);
       sheetSaveTimers.current = {};
       sheetPending.current = {};
@@ -1004,17 +1049,28 @@ export default function HomePage() {
   const showUpload = !restoring && !processing && (!ready || uploadOpen);
 
   return (
-    <div className={`app-shell ${ready ? "has-nav" : ""} ${ready && screen === "table" ? "is-table-screen" : ""} ${ready && screen === "order" && order.length ? "is-order-screen" : ""} ${layout !== "phone" ? `is-${layout}` : ""} ${ready && layout !== "phone" ? "has-sidebar" : ""} ${ready && layout === "desktop" ? "has-rail" : ""}`}>
+    <div className={`app-shell ${ready ? "has-nav" : ""} ${ready && screen === "table" ? "is-table-screen" : ""} ${ready && screen === "order" && order.length ? "is-order-screen" : ""} ${layout !== "phone" ? `is-${layout}` : ""} ${layout !== "phone" ? "has-sidebar" : ""} ${ready && layout === "desktop" ? "has-rail" : ""} ${showUpload && !pdf ? "is-empty-sheet" : ""}`}>
       <WelcomeUsama />
-      {ready && layout !== "phone" ? (
+      <input
+        ref={pdfInputRef}
+        type="file"
+        accept="application/pdf,.pdf"
+        onChange={onUploadPdf}
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+      />
+      {layout !== "phone" ? (
         <SideNav
           screen={screen}
           orderCount={order.length}
           onChange={setScreen}
           collapsed={sidebarCollapsed}
           layout={layout}
-          pdf={pdf}
+          pdf={ready ? pdf : null}
           catalogCount={catalog.length}
+          locked={!ready}
+          onChoosePdf={() => pdfInputRef.current?.click()}
           onViewPdf={() => setScreen("preview")}
           onChangeCatalogue={() => setCatalogueOpen(true)}
           onToggle={() => {
@@ -1027,7 +1083,7 @@ export default function HomePage() {
         />
       ) : null}
       <div className="app-workspace">
-      <header className={`app-header ${ready ? "is-compact" : ""} ${headerSearchOpen ? "is-searching" : ""}`}>
+      <header className={`app-header ${ready ? "is-compact" : ""} ${headerSearchOpen ? "is-searching" : ""} ${showUpload && !pdf && layout === "phone" ? "is-empty-phone" : ""}`}>
         <div className="header-sheet">
           {headerSearchOpen ? (
             <label className="header-search">
@@ -1049,20 +1105,11 @@ export default function HomePage() {
             </label>
           ) : (
             <div className="sheet-copy">
-              <p className="eyebrow">{layout === "phone" ? "Order sheet" : pdf?.name || "Order sheet"}</p>
-              <h1 className="title">{layout === "phone" ? "Julia Cosmet" : ({ products: "Products", table: "Catalogue table", scan: "Scan", order: "My order", preview: "PDF preview" }[screen] || "Julia Cosmet")}</h1>
+              <p className="eyebrow">{layout === "phone" ? "Order sheet" : !pdf ? "No order sheet yet" : pdf.name}</p>
+              <h1 className="title">{layout === "phone" ? "Julia Cosmet" : !pdf ? "Upload order sheet" : ({ products: "Products", table: "Catalogue table", scan: "Scan", order: "My order", preview: "PDF preview" }[screen] || "Julia Cosmet")}</h1>
             </div>
           )}
           <div className="header-actions">
-            <input
-              ref={pdfInputRef}
-              type="file"
-              accept="application/pdf,.pdf"
-              onChange={onUploadPdf}
-              className="sr-only"
-              tabIndex={-1}
-              aria-hidden="true"
-            />
             {ready && (screen === "products" || screen === "table") && !headerSearchOpen ? (
               <button
                 type="button"
@@ -1128,28 +1175,107 @@ export default function HomePage() {
         ) : null}
 
         {showUpload ? (
-          <section className="upload-panel">
-            <h2>{pdf ? "Change order PDF" : "Upload order PDF"}</h2>
-            <p className="upload-copy">
-              {pdf
-                ? "Choose a new supplier PDF, or remove the current file."
-                : "Upload the weekly supplier PDF to start ordering."}
-            </p>
-            <button type="button" className="primary-button choose-pdf" onClick={() => pdfInputRef.current?.click()}>
-              Choose PDF
-            </button>
-            <p className="helper-copy">PDF from the supplier, one file.</p>
-            {pdf ? (
-              <div className="header-actions" style={{ marginTop: "0.7rem" }}>
-                <button type="button" className="ghost-button" onClick={() => ready && setUploadOpen(false)}>
-                  Close
-                </button>
-                <button type="button" className="ghost-button" onClick={deletePdf}>
-                  Remove PDF
-                </button>
+          <div className="upload-home">
+            <section
+              className={`upload-drop${dropActive ? " is-drop" : ""}`}
+              onDragEnter={(event) => {
+                event.preventDefault();
+                setDropActive(true);
+              }}
+              onDragOver={(event) => {
+                event.preventDefault();
+                setDropActive(true);
+              }}
+              onDragLeave={(event) => {
+                if (event.currentTarget.contains(event.relatedTarget)) return;
+                setDropActive(false);
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+                setDropActive(false);
+                uploadPdfFile(event.dataTransfer.files?.[0]);
+              }}
+            >
+              <div className="upload-hero" aria-hidden="true">
+                <FileText size={42} />
+                <span className="upload-hero-pdf">PDF</span>
+                <span className="upload-hero-up"><Upload size={16} /></span>
               </div>
-            ) : null}
-          </section>
+              <h2>{pdf ? "Change this order sheet" : "Upload this week's order sheet"}</h2>
+              <p className="upload-copy">
+                {pdf
+                  ? "Choose a new supplier PDF, or remove the current file."
+                  : "Add the PDF from your supplier. We'll read every product from it so you can start choosing quantities."}
+              </p>
+              <button type="button" className="primary-button upload-choose" onClick={() => pdfInputRef.current?.click()}>
+                <Upload size={16} aria-hidden="true" />
+                Choose PDF
+              </button>
+              <p className="upload-drop-copy">or drag and drop the file here</p>
+              <div className="upload-chips">
+                <span>PDF only</span>
+                <span>One file</span>
+                <span>Up to {MAX_PDF_LABEL}</span>
+              </div>
+              {pdf ? (
+                <div className="upload-change-actions">
+                  <button type="button" className="ghost-button" onClick={() => ready && setUploadOpen(false)}>
+                    Close
+                  </button>
+                  <button type="button" className="ghost-button" onClick={deletePdf}>
+                    Remove PDF
+                  </button>
+                </div>
+              ) : null}
+            </section>
+            <div className="upload-side">
+              <section className="upload-help">
+                <h2>How it works</h2>
+                <ol>
+                  <li>
+                    <b>1</b>
+                    <div>
+                      <strong>Upload the PDF</strong>
+                      <span>The weekly order sheet from your supplier.</span>
+                    </div>
+                  </li>
+                  <li>
+                    <b>2</b>
+                    <div>
+                      <strong>Choose quantities</strong>
+                      <span>Use Products, Table or Scan to build the order.</span>
+                    </div>
+                  </li>
+                  <li>
+                    <b>3</b>
+                    <div>
+                      <strong>Send it</strong>
+                      <span>Download the PDF or send it on WhatsApp or email.</span>
+                    </div>
+                  </li>
+                </ol>
+              </section>
+              {recentSheets.length ? (
+                <section className="upload-recent">
+                  <h2>Recent order sheets</h2>
+                  <ul>
+                    {recentSheets.map((sheet) => (
+                      <li key={sheet.id}>
+                        <span className="recent-pdf" aria-hidden="true">PDF</span>
+                        <div>
+                          <strong>{sheet.name}</strong>
+                          <span>
+                            {[recentSheetAge(sheet.savedAt), sheet.pageCount ? `${sheet.pageCount} ${sheet.pageCount === 1 ? "page" : "pages"}` : "", sheet.productCount ? `${sheet.productCount} products` : ""].filter(Boolean).join(" · ")}
+                          </span>
+                        </div>
+                        <button type="button" className="ghost-button" onClick={() => openRecentSheet(sheet.id)}>Use</button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
+            </div>
+          </div>
         ) : null}
 
         {ready && screen === "products" ? (

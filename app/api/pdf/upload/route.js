@@ -4,6 +4,7 @@ import { isHosted } from "@/lib/cloud";
 import { insertPdf } from "@/lib/store";
 import { readBytes, saveBytes } from "@/lib/files";
 import { startProcessing } from "@/lib/process-pdf";
+import { MAX_PDF_BYTES, MAX_PDF_LABEL } from "@/lib/pdf-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,6 +15,11 @@ function assertPdf(bytes, name, type) {
   }
   if (bytes.length < 8 || bytes.slice(0, 4).toString() !== "%PDF") {
     throw new Error("Invalid PDF file.");
+  }
+  if (bytes.length > MAX_PDF_BYTES) {
+    const error = new Error(`PDF must be ${MAX_PDF_LABEL} or smaller.`);
+    error.status = 400;
+    throw error;
   }
 }
 
@@ -59,6 +65,6 @@ export async function POST(request) {
     return NextResponse.json({ id, name, status: "queued" });
   } catch (error) {
     console.error("[upload]", error);
-    return NextResponse.json({ error: error.message || "Could not upload the PDF." }, { status: 500 });
+    return NextResponse.json({ error: error.message || "Could not upload the PDF." }, { status: error.status || 500 });
   }
 }

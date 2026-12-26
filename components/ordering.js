@@ -513,10 +513,12 @@ export function SideNav({
   catalogCount,
   onViewPdf,
   onChangeCatalogue,
+  onChoosePdf,
+  locked = false,
 }) {
   const items = NAV_ITEMS;
   return (
-    <aside className={`side-nav${collapsed ? " is-collapsed" : ""}`} aria-label="Order sections">
+    <aside className={`side-nav${collapsed ? " is-collapsed" : ""}${locked ? " is-locked" : ""}`} aria-label="Order sections">
       <div className="side-nav-top">
         <div className="side-nav-brand">
           <span className="side-nav-mark" aria-hidden="true">MU</span>
@@ -543,8 +545,9 @@ export function SideNav({
             <button
               key={item.id}
               type="button"
-              aria-current={current ? "page" : undefined}
+              aria-current={current && !locked ? "page" : undefined}
               aria-label={item.railLabel}
+              disabled={locked}
               onClick={() => onChange(item.id)}
             >
               <span className="nav-icon">
@@ -568,7 +571,13 @@ export function SideNav({
             <button type="button" onClick={onChangeCatalogue}>Change</button>
           </div>
         </div>
-      ) : null}
+      ) : (
+        <div className="side-nav-file side-nav-empty">
+          <p>No order sheet yet</p>
+          <span>Upload a PDF to unlock the pages above.</span>
+          <button type="button" className="side-nav-choose" onClick={onChoosePdf}>Choose PDF</button>
+        </div>
+      )}
     </aside>
   );
 }
