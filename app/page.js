@@ -19,6 +19,7 @@ import {
   quantityFieldProps,
 } from "../components/ordering";
 import { filenameFromContentDisposition, orderPdfDownloadFilename } from "../lib/download-filename";
+import { readSavedScreen, saveScreen } from "../lib/screen-state";
 import { WelcomeUsama } from "../components/welcome";
 
 async function hostedMode() {
@@ -155,7 +156,7 @@ export default function HomePage() {
               setCatalogQueryDebounced("");
               setTableSearch("");
               setTableSearchDebounced("");
-              setScreen("table");
+              setScreen(readSavedScreen(window.localStorage));
               setUploadOpen(false);
             }
             if (next.status === "error") setError(next.error || "OCR processing failure.");
@@ -183,7 +184,7 @@ export default function HomePage() {
             setCatalogQueryDebounced("");
             setTableSearch("");
             setTableSearchDebounced("");
-            setScreen("table");
+            setScreen(readSavedScreen(window.localStorage));
             setUploadOpen(false);
           }
           if (next.status === "error") setError(next.error || "OCR processing failure.");
@@ -218,6 +219,12 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
+    if (!ready || restoring) return undefined;
+    saveScreen(window.localStorage, screen);
+    return undefined;
+  }, [ready, restoring, screen]);
+
+  useEffect(() => {
     const savedId = window.localStorage.getItem("julia-cosmet-pdf-id");
     if (!savedId) {
       setRestoring(false);
@@ -229,7 +236,7 @@ export default function HomePage() {
         if (status.status === "ready") {
           await refreshOrder(savedId);
           await refreshCatalog(savedId);
-          setScreen("table");
+          setScreen(readSavedScreen(window.localStorage));
           setUploadOpen(false);
         }
         if (status.status !== "ready" && status.status !== "error") {

@@ -27,7 +27,7 @@ export async function GET(_request, { params }) {
 
     const outputDir = path.join(path.dirname(exportPath), `${params.id}-review`);
     const rendered = await renderPdfPage(exportPath, outputDir, pageNumber, 2);
-    const items = (await listExportItems(pdf.id)).filter((item) => item.page_number === pageNumber);
+    const items = (await listExportItems(pdf.id)).filter((item) => Number(item.page_number) === pageNumber);
     await stampQuantitiesOnImage(rendered.imagePath, rendered, items);
     const bytes = fs.readFileSync(rendered.imagePath);
     return new NextResponse(bytes, {
