@@ -53,6 +53,7 @@ export default function HomePage() {
   const [catalog, setCatalog] = useState([]);
   const [sheetQty, setSheetQty] = useState({});
   const [sheetDirty, setSheetDirty] = useState(false);
+  const [catalogFilter, setCatalogFilter] = useState("all");
   const [catalogQuery, setCatalogQuery] = useState("");
   const [catalogQueryDebounced, setCatalogQueryDebounced] = useState("");
   const [tableSearch, setTableSearch] = useState("");
@@ -100,6 +101,31 @@ export default function HomePage() {
     () => buildCatalogRows(catalog, headingById, catalogQueryDebounced),
     [catalog, headingById, catalogQueryDebounced]
   );
+  const catalogFilters = useMemo(() => {
+    const brands = [];
+    const seen = new Set();
+    let inOrder = 0;
+    for (const product of catalog) {
+      if (Number(sheetQty[product.id]) > 0) inOrder += 1;
+      const brand = String(headingById.get(product.id) || product.brand || "Other products").trim() || "Other products";
+      if (!seen.has(brand)) {
+        seen.add(brand);
+        brands.push({ name: brand, count: 0 });
+      }
+      brands.find((item) => item.name === brand).count += 1;
+    }
+    return { total: catalog.length, inOrder, brands };
+  }, [catalog, headingById, sheetQty]);
+  const filteredCatalogRows = useMemo(() => {
+    if (catalogFilter === "all") return catalogView.rows;
+    const rows = catalogView.rows.filter((row) => {
+      if (catalogFilter === "order") {
+        return row.type === "heading" || Number(sheetQty[row.product.id]) > 0;
+      }
+      return row.type === "heading" ? row.label === catalogFilter : row.heading === catalogFilter;
+    });
+    return rows.filter((row, index) => row.type !== "heading" || rows[index + 1]?.type === "product");
+  }, [catalogFilter, catalogView.rows, sheetQty]);
   const scanResults = useMemo(() => {
     const query = scanQueryDebounced.trim();
     if (!query) return [];
@@ -1141,6 +1167,30 @@ export default function HomePage() {
 
         {ready && screen === "products" ? (
           <>
+            <div className="catalog-filters" role="navigation" aria-label="Product filters">
+              <button type="button" aria-pressed={catalogFilter === "all"} className={catalogFilter === "all" ? "is-selected" : ""} onClick={() => setCatalogFilter("all")}>
+                All <span>{catalogFilters.total}</span>
+              </button>
+              <button type="button" aria-pressed={catalogFilter === "order"} className={catalogFilter === "order" ? "is-selected" : ""} onClick={() => setCatalogFilter("order")}>
+                In order <span>{catalogFilters.inOrder}</span>
+              </button>
+              {catalogFilters.brands.map((brand) => {
+                const tone = categoryTone(brand.name);
+                return (
+                  <button
+                    key={brand.name}
+                    type="button"
+                    aria-pressed={catalogFilter === brand.name}
+                    className={catalogFilter === brand.name ? "is-selected" : ""}
+                    onClick={() => setCatalogFilter(brand.name)}
+                  >
+                    <i style={{ background: tone.mark }} />
+                    {brand.name.toLowerCase().replace(/(^|[\s/-])([a-z])/g, (_, prefix, letter) => `${prefix}${letter.toUpperCase()}`).replace(/\b(Of|And)\b/g, (word) => word.toLowerCase())}
+                    <span>{brand.count}</span>
+                  </button>
+                );
+              })}
+            </div>
             {catalogQueryDebounced.trim() ? (
               <p className="helper-copy">
                 {catalogView.matchCount} matching product{catalogView.matchCount === 1 ? "" : "s"}
@@ -1150,9 +1200,10 @@ export default function HomePage() {
               <p className="empty-copy" role="status">Loading products…</p>
             ) : (
               <VirtualCatalog
-                rows={catalogView.rows}
+                rows={filteredCatalogRows}
+                statRows={catalogView.rows}
                 values={sheetQty}
-                resetKey={catalogQueryDebounced}
+                resetKey={`${catalogQueryDebounced}|${catalogFilter}`}
                 emptyLabel="No products match"
                 onQuantityChange={changeSheetQuantity}
                 onQuantityCommit={(productId) => {

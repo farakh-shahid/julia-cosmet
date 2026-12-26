@@ -14,6 +14,7 @@ import {
   ImagePlus,
   LoaderCircle,
   Mail,
+  Minus,
   Package,
   Plus,
   ScanLine,
@@ -89,7 +90,7 @@ export function buildCatalogRows(products, headingById, query) {
   return { rows, matchCount };
 }
 
-export function QuantityStepper({ value, label, onChange, onCommit, disabled, compact = false, editable = true }) {
+export function QuantityStepper({ value, label, onChange, onCommit, disabled, compact = false, editable = true, plainMinus = false }) {
   const [focused, setFocused] = useState(false);
   const shown = !editable || !focused ? formatDisplayQuantity(value) : value || "";
   const current = Number(value) || 0;
@@ -105,12 +106,12 @@ export function QuantityStepper({ value, label, onChange, onCommit, disabled, co
     <div className={`qty-stepper${compact ? " is-compact" : ""}`}>
       <button
         type="button"
-        className="is-trash"
+        className={plainMinus ? "is-minus" : "is-trash"}
         aria-label={removes ? `Remove ${label}` : `Reduce quantity for ${label}`}
         disabled={disabled || current <= 0}
         onClick={() => apply(removes ? "" : String(current - 1))}
       >
-        <Trash2 size={compact ? 16 : 18} aria-hidden="true" />
+        {plainMinus ? <Minus size={compact ? 16 : 18} aria-hidden="true" /> : <Trash2 size={compact ? 16 : 18} aria-hidden="true" />}
       </button>
       {editable ? (
         <input
@@ -146,24 +147,72 @@ export function QuantityStepper({ value, label, onChange, onCommit, disabled, co
   );
 }
 
+function cardProductName(product) {
+  let name = String(product.product_name || "");
+  name = name.replace(/\(\s*bonus\s*\)/gi, " ").replace(/\bbonus\b/gi, " ").replace(/\s+/g, " ").trim();
+  const size = String(product.size_variant || "").trim();
+  if (size && name.toLowerCase().endsWith(size.toLowerCase())) name = name.slice(0, -size.length).trim();
+  return name
+    .toLowerCase()
+    .replace(/(^|[\s/-])([a-z])/g, (_, prefix, letter) => `${prefix}${letter.toUpperCase()}`);
+}
+
+function productIsBonus(product) {
+  return /\bbonus\b/i.test(`${product.product_name || ""} ${product.size_variant || ""}`);
+}
+
 const ProductRow = memo(function ProductRow({ product, value, onQuantityChange, onQuantityCommit }) {
   const label = product.product_code || product.product_name;
+  const inOrder = Number(value) > 0;
+  const [wide, setWide] = useState(false);
+
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 768px)");
+    const update = () => setWide(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+
+  function addProduct() {
+    onQuantityChange(product.id, "1", false);
+    onQuantityCommit(product.id);
+  }
+
   return (
-    <div className="product-row">
+    <div className={`product-row${inOrder ? " is-in-order" : ""}`}>
       <div className="product-copy">
-        <p className="product-name">{product.product_name}</p>
+        <p className="product-name">
+          <span className="product-name-phone">{product.product_name}</span>
+          <span className="product-name-card">{cardProductName(product)}</span>
+        </p>
         <p className="product-meta">
+          {inOrder ? (
+            <span className="in-order-pill">
+              <Check size={12} aria-hidden="true" />
+              In order
+            </span>
+          ) : null}
+          {productIsBonus(product) ? <span className="bonus-pill">Bonus</span> : null}
           {product.size_variant ? <span className="meta-pill">{product.size_variant}</span> : null}
           {product.page_number ? <span className="meta-pill">Page {product.page_number}</span> : null}
         </p>
       </div>
-      <QuantityStepper
-        compact
-        value={value || ""}
-        label={label}
-        onChange={(next, invalid) => onQuantityChange(product.id, next, invalid)}
-        onCommit={() => onQuantityCommit(product.id)}
-      />
+      {wide && !inOrder ? (
+        <button type="button" className="product-add" aria-label={`Add ${label}`} onClick={addProduct}>
+          <Plus size={16} aria-hidden="true" />
+          Add
+        </button>
+      ) : (
+        <QuantityStepper
+          compact
+          plainMinus={wide}
+          value={value || ""}
+          label={label}
+          onChange={(next, invalid) => onQuantityChange(product.id, next, invalid)}
+          onCommit={() => onQuantityCommit(product.id)}
+        />
+      )}
     </div>
   );
 });
@@ -185,7 +234,7 @@ function catalogRange(scrollTop, viewHeight, offsets, count) {
   return { start, end };
 }
 
-export function VirtualCatalog({ rows, values, resetKey, emptyLabel, onQuantityChange, onQuantityCommit }) {
+export function VirtualCatalog({ rows, statRows, values, resetKey, emptyLabel, onQuantityChange, onQuantityCommit }) {
   const scrollerRef = useRef(null);
   const frameRef = useRef(0);
   const offsetsRef = useRef([0]);
@@ -201,7 +250,8 @@ export function VirtualCatalog({ rows, values, resetKey, emptyLabel, onQuantityC
     if (!el) return undefined;
     const measure = () => {
       setViewHeight(el.clientHeight || 520);
-      setColumns(el.clientWidth >= 640 ? 2 : 1);
+      const pairAt = window.matchMedia("(min-width: 768px)").matches ? 520 : 640;
+      setColumns(el.clientWidth >= pairAt ? 2 : 1);
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -250,7 +300,7 @@ export function VirtualCatalog({ rows, values, resetKey, emptyLabel, onQuantityC
 
   const groupStats = useMemo(() => {
     const stats = new Map();
-    for (const row of rows) {
+    for (const row of statRows || rows) {
       if (row.type !== "product") continue;
       const current = stats.get(row.heading) || { total: 0, inOrder: 0 };
       current.total += 1;
@@ -258,7 +308,7 @@ export function VirtualCatalog({ rows, values, resetKey, emptyLabel, onQuantityC
       stats.set(row.heading, current);
     }
     return stats;
-  }, [rows, values]);
+  }, [rows, statRows, values]);
 
   const offsets = useMemo(() => {
     const next = new Array(visibleRows.length + 1);
