@@ -118,6 +118,7 @@ export default function HomePage() {
   const [phoneLayout, setPhoneLayout] = useState(false);
   const [layout, setLayout] = useState("phone");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarMotion, setSidebarMotion] = useState("");
   const [phoneMenuOpen, setPhoneMenuOpen] = useState(false);
   const [uploadPct, setUploadPct] = useState(0);
   const [restoring, setRestoring] = useState(true);
@@ -407,6 +408,13 @@ export default function HomePage() {
   useEffect(() => {
     if (layout !== "phone") setPhoneMenuOpen(false);
   }, [layout]);
+
+  useEffect(() => {
+    if (!sidebarMotion) return undefined;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timer = window.setTimeout(() => setSidebarMotion(""), reduced ? 0 : sidebarMotion === "collapsing" ? 280 : 420);
+    return () => window.clearTimeout(timer);
+  }, [sidebarMotion]);
 
   useEffect(() => {
     if (screen !== "products" && screen !== "table") setHeaderSearchOpen(false);
@@ -1187,7 +1195,7 @@ export default function HomePage() {
   );
 
   return (
-    <div className={`app-shell ${ready || screen === "history" ? "has-nav" : ""} ${ready && screen === "table" ? "is-table-screen" : ""} ${ready && screen === "order" && order.length ? "is-order-screen" : ""} ${layout !== "phone" ? `is-${layout}` : ""} ${layout !== "phone" ? "has-sidebar" : ""} ${ready && layout === "desktop" && screen !== "history" ? "has-rail" : ""} ${showUpload && !pdf ? "is-empty-sheet" : ""}`}>
+    <div className={`app-shell ${ready || screen === "history" ? "has-nav" : ""} ${ready && screen === "table" ? "is-table-screen" : ""} ${ready && screen === "order" && order.length ? "is-order-screen" : ""} ${layout !== "phone" ? `is-${layout}` : ""} ${layout !== "phone" ? "has-sidebar" : ""} ${ready && layout === "desktop" && screen !== "history" ? "has-rail" : ""} ${showUpload && !pdf ? "is-empty-sheet" : ""} ${sidebarMotion ? `is-sidebar-${sidebarMotion}` : ""}`}>
       <WelcomeUsama />
       <input
         ref={pdfInputRef}
@@ -1215,6 +1223,7 @@ export default function HomePage() {
             setSidebarCollapsed((current) => {
               const next = !current;
               window.localStorage.setItem("julia-cosmet-sidebar", next ? "collapsed" : "open");
+              setSidebarMotion(next ? "collapsing" : "expanding");
               return next;
             });
           }}
@@ -1653,6 +1662,8 @@ export default function HomePage() {
           open={phoneMenuOpen}
           screen={screen}
           locked={!ready}
+          pdf={pdf}
+          catalogCount={catalog.length}
           onChange={setScreen}
           onClose={() => setPhoneMenuOpen(false)}
         />

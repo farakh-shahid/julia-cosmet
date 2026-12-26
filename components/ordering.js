@@ -533,25 +533,134 @@ export function PhoneMenuButton({ open, onClick }) {
   );
 }
 
-export function PhoneNavDrawer({ open, screen, locked = false, onChange, onClose }) {
+const PHONE_DRAWER_COPY = {
+  scan: "Find a product with the camera",
+  history: "Past orders by date",
+};
+
+export function PhoneNavDrawer({ open, screen, locked = false, pdf = null, catalogCount = 0, onChange, onClose }) {
   const dialogRef = useRef(null);
+  const sheetRef = useRef(null);
+  const closeTimerRef = useRef(0);
+  const pickTimerRef = useRef(0);
+  const dragRef = useRef({ active: false, startX: 0, dx: 0, startT: 0 });
+  const [entered, setEntered] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const [dragging, setDragging] = useState(false);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return undefined;
+    window.clearTimeout(closeTimerRef.current);
+
     if (open) {
+      setClosing(false);
       if (!dialog.open) dialog.showModal();
-    } else if (dialog.open) {
-      dialog.close();
+      document.body.classList.remove("menu-closing");
+      if (prefersReducedMotion()) {
+        setEntered(true);
+        document.body.classList.add("menu-open");
+      } else {
+        const frame = window.requestAnimationFrame(() => {
+          setEntered(true);
+          document.body.classList.add("menu-open");
+        });
+        return () => window.cancelAnimationFrame(frame);
+      }
+      return undefined;
     }
-    return undefined;
+
+    document.body.classList.remove("menu-open");
+
+    if (!dialog.open) {
+      setEntered(false);
+      setClosing(false);
+      document.body.classList.remove("menu-closing");
+      return undefined;
+    }
+
+    if (prefersReducedMotion()) {
+      dialog.close();
+      setEntered(false);
+      setClosing(false);
+      document.body.classList.remove("menu-closing");
+      return undefined;
+    }
+
+    setClosing(true);
+    document.body.classList.add("menu-closing");
+    closeTimerRef.current = window.setTimeout(() => {
+      if (dialog.open) dialog.close();
+      setEntered(false);
+      setClosing(false);
+      document.body.classList.remove("menu-closing");
+    }, 300);
+
+    return () => window.clearTimeout(closeTimerRef.current);
   }, [open]);
+
+  useEffect(() => () => {
+    window.clearTimeout(closeTimerRef.current);
+    window.clearTimeout(pickTimerRef.current);
+    document.body.classList.remove("menu-open", "menu-closing", "dragging");
+  }, []);
+
+  useEffect(() => {
+    if (!open || !entered) return undefined;
+    const sheet = sheetRef.current;
+    const current = sheet?.querySelector('[aria-current="page"]');
+    const closeBtn = sheet?.querySelector(".phone-nav-close");
+    const timer = window.setTimeout(() => (current || closeBtn)?.focus(), prefersReducedMotion() ? 0 : 80);
+    return () => window.clearTimeout(timer);
+  }, [open, entered]);
+
+  function resetDragStyles() {
+    const sheet = sheetRef.current;
+    if (sheet) sheet.style.transform = "";
+    const dialog = dialogRef.current;
+    if (dialog) dialog.style.removeProperty("--scrim-opacity");
+    document.body.classList.remove("dragging");
+    setDragging(false);
+  }
+
+  function onSheetPointerDown(event) {
+    if (event.pointerType === "mouse" || !open) return;
+    dragRef.current = { active: true, startX: event.clientX, dx: 0, startT: Date.now() };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  }
+
+  function onSheetPointerMove(event) {
+    const drag = dragRef.current;
+    if (!drag.active) return;
+    drag.dx = Math.min(0, event.clientX - drag.startX);
+    if (drag.dx >= -6) return;
+    const sheet = sheetRef.current;
+    if (!sheet) return;
+    setDragging(true);
+    document.body.classList.add("dragging");
+    sheet.style.transform = `translateX(${drag.dx}px)`;
+    const progress = Math.min(1, -drag.dx / sheet.offsetWidth);
+    dialogRef.current?.style.setProperty("--scrim-opacity", String(1 - progress));
+  }
+
+  function onSheetPointerUp() {
+    const drag = dragRef.current;
+    if (!drag.active) return;
+    drag.active = false;
+    const sheet = sheetRef.current;
+    const width = sheet?.offsetWidth || 1;
+    const elapsed = Math.max(1, Date.now() - drag.startT);
+    const fast = drag.dx / elapsed < -0.5;
+    const shouldClose = drag.dx < -width * 0.3 || fast;
+    resetDragStyles();
+    if (shouldClose) onClose();
+  }
 
   return (
     <dialog
       ref={dialogRef}
       id="phone-nav-drawer"
-      className="phone-nav-drawer"
+      className={`phone-nav-drawer${entered ? " is-entered" : ""}${closing ? " is-closing" : ""}${dragging ? " is-dragging" : ""}`}
       aria-label="More pages"
       onCancel={(event) => {
         event.preventDefault();
@@ -561,15 +670,27 @@ export function PhoneNavDrawer({ open, screen, locked = false, onChange, onClose
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="phone-nav-sheet">
-        <div className="phone-nav-sheet-top">
-          <strong>Menu</strong>
+      <div
+        ref={sheetRef}
+        className="phone-nav-sheet"
+        onPointerDown={onSheetPointerDown}
+        onPointerMove={onSheetPointerMove}
+        onPointerUp={onSheetPointerUp}
+        onPointerCancel={onSheetPointerUp}
+      >
+        <div className="phone-nav-head">
+          <span className="phone-nav-logo" aria-hidden="true">MU</span>
+          <div className="phone-nav-title">
+            <strong>Julia Cosmet</strong>
+            <span>Order sheet</span>
+          </div>
           <button type="button" className="phone-nav-close" aria-label="Close menu" onClick={onClose}>
-            <X size={18} aria-hidden="true" />
+            <X size={20} aria-hidden="true" />
           </button>
         </div>
+        <p className="phone-nav-label">More</p>
         <nav className="phone-nav-links" aria-label="More order sections">
-          {PHONE_DRAWER_NAV_ITEMS.map((item) => {
+          {PHONE_DRAWER_NAV_ITEMS.map((item, index) => {
             const Icon = item.icon;
             const current = screen === item.id;
             const disabled = locked && item.id !== "history";
@@ -577,19 +698,42 @@ export function PhoneNavDrawer({ open, screen, locked = false, onChange, onClose
               <button
                 key={item.id}
                 type="button"
+                className="phone-nav-item"
+                style={{ "--d": `${0.1 + index * 0.06}s` }}
                 aria-current={current ? "page" : undefined}
                 disabled={disabled}
                 onClick={() => {
                   onChange(item.id);
-                  onClose();
+                  window.clearTimeout(pickTimerRef.current);
+                  pickTimerRef.current = window.setTimeout(onClose, prefersReducedMotion() ? 0 : 160);
                 }}
               >
-                <Icon size={20} aria-hidden="true" />
-                <span>{item.label}</span>
+                <span className="phone-nav-ico">
+                  <Icon size={21} aria-hidden="true" />
+                </span>
+                <span>
+                  <b>{item.label}</b>
+                  <small>{PHONE_DRAWER_COPY[item.id]}</small>
+                </span>
               </button>
             );
           })}
         </nav>
+        <div className="phone-nav-foot">
+          {pdf ? (
+            <div className="phone-nav-file">
+              <FileText size={22} aria-hidden="true" />
+              <div>
+                <b>{pdf.name}</b>
+                <span>
+                  {pdf.pageCount} {pdf.pageCount === 1 ? "page" : "pages"}
+                  {catalogCount ? ` · ${catalogCount} products` : ""}
+                </span>
+              </div>
+            </div>
+          ) : null}
+          <p className="phone-nav-credit">Designed by Muhammad Usama</p>
+        </div>
       </div>
     </dialog>
   );
