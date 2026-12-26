@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import fs from "fs";
 import { Readable } from "stream";
 import { prepareExportPdf } from "@/lib/export-pdf";
-import { debugExportLookup, listExportItems } from "@/lib/store";
 import { orderPdfDownloadFilename } from "@/lib/download-filename";
 
 export const runtime = "nodejs";
@@ -11,15 +10,8 @@ export const maxDuration = 60;
 
 export async function POST(request) {
   try {
-    const { pdfId, debug } = await request.json();
+    const { pdfId } = await request.json();
     if (!pdfId) return NextResponse.json({ error: "pdfId is required." }, { status: 400 });
-    if (debug) {
-      const items = await listExportItems(pdfId);
-      return NextResponse.json({
-        exportCount: items.length,
-        lookup: await debugExportLookup(pdfId),
-      });
-    }
 
     const { outputPath } = await prepareExportPdf(pdfId);
     const stream = Readable.toWeb(fs.createReadStream(outputPath));

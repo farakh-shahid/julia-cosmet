@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
-import { getPdf, listExportItems, listOrderItems, debugExportLookup } from "@/lib/store";
+import { getPdf, listExportItems } from "@/lib/store";
 import { exportWorkPath } from "@/lib/files";
 import { prepareExportPdf } from "@/lib/export-pdf";
 import { renderPdfPage, stampQuantitiesOnImage } from "@/lib/pdf-render";
@@ -21,7 +21,7 @@ export async function GET(_request, { params }) {
 
   try {
     let exportPath = exportWorkPath(params.id);
-    if (new URL(_request.url).searchParams.get("rebuild") === "1" || !fs.existsSync(exportPath)) {
+    if (!fs.existsSync(exportPath)) {
       ({ outputPath: exportPath } = await prepareExportPdf(params.id));
     }
 
@@ -38,28 +38,8 @@ export async function GET(_request, { params }) {
     });
   } catch (error) {
     console.error("[review-page]", error);
-    let debug = null;
-    try {
-      const [exportItems, orderItems] = await Promise.all([
-        listExportItems(params.id),
-        listOrderItems(params.id),
-      ]);
-      debug = {
-        idType: typeof params.id,
-        id: params.id,
-        pdfId: pdf.id,
-        exportCount: Array.isArray(exportItems) ? exportItems.length : null,
-        orderCount: Array.isArray(orderItems) ? orderItems.length : null,
-        exportIsArray: Array.isArray(exportItems),
-        postgres: Boolean(process.env.DATABASE_URL && process.env.DATABASE_URL.trim()),
-        exportExists: fs.existsSync(exportWorkPath(params.id)),
-        lookup: await debugExportLookup(params.id),
-      };
-    } catch (debugError) {
-      debug = { debugError: debugError.message || "debug failed" };
-    }
     return NextResponse.json(
-      { error: error.message || "Could not open the review PDF.", debug },
+      { error: error.message || "Could not open the review PDF." },
       { status: error.status || 500 }
     );
   }
