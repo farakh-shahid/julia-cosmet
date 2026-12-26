@@ -21,7 +21,7 @@ export async function GET(_request, { params }) {
 
   try {
     let exportPath = exportWorkPath(params.id);
-    if (!fs.existsSync(exportPath)) {
+    if (new URL(_request.url).searchParams.get("rebuild") === "1" || !fs.existsSync(exportPath)) {
       ({ outputPath: exportPath } = await prepareExportPdf(params.id));
     }
 
