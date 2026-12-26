@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
-import { getPdf, listExportItems, listOrderItems } from "@/lib/store";
+import { getPdf, listExportItems, listOrderItems, debugExportLookup } from "@/lib/store";
 import { exportWorkPath } from "@/lib/files";
 import { prepareExportPdf } from "@/lib/export-pdf";
 import { renderPdfPage, stampQuantitiesOnImage } from "@/lib/pdf-render";
@@ -53,6 +53,7 @@ export async function GET(_request, { params }) {
         exportIsArray: Array.isArray(exportItems),
         postgres: Boolean(process.env.DATABASE_URL && process.env.DATABASE_URL.trim()),
         exportExists: fs.existsSync(exportWorkPath(params.id)),
+        lookup: await debugExportLookup(params.id),
       };
     } catch (debugError) {
       debug = { debugError: debugError.message || "debug failed" };
